@@ -694,4 +694,53 @@ public sealed class MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffixAnalyze
 
         return test.RunAsync();
     }
+
+    [Fact]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1825")]
+    public Task InvalidCode_SyntaxErrorsOutsideOfTheDeclaration_NoCodeFix()
+    {
+        const string Source = """
+            using System
+            using System.Threading.Tasks{Inner(delegate{s Test
+                Task<>Inner;Func<Task<>>
+                Task<>Inner;Func<Task>Test Func<Task<int g = async delegate { return await Ioid A()
+                {
+                    Func<Task<int>> g = async delegate { return await Inner()s Test
+                Task<int> {|MA0137:Inner|}()=>null;
+            """;
+        var test = CreateTest();
+        // The code does not compile, so the compiler diagnostics cannot be verified
+        test.CompilerDiagnostics = CompilerDiagnostics.None;
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        test.TestCode = Source;
+        test.FixedCode = Source;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InvalidCode_SyntaxErrorsOutsideOfTheDeclaration_RenameSucceeds_CodeFix()
+    {
+        var test = CreateTest();
+        // The code does not compile, so the compiler diagnostics cannot be verified
+        test.CompilerDiagnostics = CompilerDiagnostics.None;
+        test.TestCode = """
+            using System.Threading.Tasks;
+            class Test
+            {
+                Task {|MA0137:Foo|}() => throw null;
+                void Bar() { Foo(); int a = }
+            }
+            """;
+        test.FixedCode = """
+            using System.Threading.Tasks;
+            class Test
+            {
+                Task FooAsync() => throw null;
+                void Bar() { FooAsync(); int a = }
+            }
+            """;
+
+        return test.RunAsync();
+    }
 }
