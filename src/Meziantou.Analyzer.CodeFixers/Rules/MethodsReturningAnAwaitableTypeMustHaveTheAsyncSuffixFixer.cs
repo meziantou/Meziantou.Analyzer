@@ -71,12 +71,30 @@ public sealed class MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffixFixer :
             if (IsNameAlreadyUsed(semanticModel, nodeToFix, methodSymbol, newName))
                 continue;
 
-            context.RegisterCodeFix(
-                CodeAction.Create(
-                    title,
-                    ct => RenameMethodAsync(context.Document, methodSymbol, newName, ct),
-                    equivalenceKey: title),
-                diagnostic);
+            // The renamer can throw when the document has syntax errors, even outside of the declaration of the renamed method.
+            // In this case, the method is renamed before registering the code fix, so the code fix is not offered when the rename fails.
+            if (root.ContainsDiagnostics)
+            {
+                var renamedSolution = await TryRenameMethodAsync(context.Document, methodSymbol, newName, context.CancellationToken).ConfigureAwait(false);
+                if (renamedSolution is null)
+                    continue;
+
+                context.RegisterCodeFix(
+                    CodeAction.Create(
+                        title,
+                        _ => Task.FromResult(renamedSolution),
+                        equivalenceKey: title),
+                    diagnostic);
+            }
+            else
+            {
+                context.RegisterCodeFix(
+                    CodeAction.Create(
+                        title,
+                        ct => RenameMethodAsync(context.Document, methodSymbol, newName, ct),
+                        equivalenceKey: title),
+                    diagnostic);
+            }
         }
     }
 
@@ -131,6 +149,18 @@ public sealed class MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffixFixer :
         }
 
         return true;
+    }
+
+    private static async Task<Solution?> TryRenameMethodAsync(Document document, IMethodSymbol methodSymbol, string newName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await RenameMethodAsync(document, methodSymbol, newName, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     private static async Task<Solution> RenameMethodAsync(Document document, IMethodSymbol methodSymbol, string newName, CancellationToken cancellationToken)
