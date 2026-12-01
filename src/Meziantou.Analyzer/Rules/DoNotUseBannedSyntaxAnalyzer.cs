@@ -196,6 +196,7 @@ public sealed class DoNotUseBannedSyntaxAnalyzer : DiagnosticAnalyzer
         var usesSymbols = false;
         var usesSyntaxFunction = false;
         var usesSymbolFunction = false;
+        var usesTriviaFunction = false;
         var usesSemanticFunction = false;
 
         // null once the query selects attributes it does not name, so all of them must be computed
@@ -262,6 +263,10 @@ public sealed class DoNotUseBannedSyntaxAnalyzer : DiagnosticAnalyzer
                     else if (IsName(query, start, end, BannedSyntaxXsltContext.SymbolFunctionName))
                     {
                         usesSymbolFunction = true;
+                    }
+                    else if (IsName(query, start, end, BannedSyntaxXsltContext.TriviaFunctionName))
+                    {
+                        usesTriviaFunction = true;
                     }
                     else if (BannedSyntaxXsltContext.IsSemanticFunctionName(query.Substring(start, end - start)))
                     {
@@ -355,8 +360,9 @@ public sealed class DoNotUseBannedSyntaxAnalyzer : DiagnosticAnalyzer
             return (BannedSyntaxTarget.Symbols, null, attributeNames);
         }
 
-        // The 'syntax' function returns the nodes of the operations when the query does not use the symbols
-        if (usesOperations || usesSyntaxFunction)
+        // The 'syntax' function returns the nodes of the operations when the query does not use the symbols nor the
+        // trivia
+        if (usesOperations || (usesSyntaxFunction && !usesTriviaFunction))
         {
             if (usesSemanticModel)
             {
@@ -616,7 +622,13 @@ public sealed class DoNotUseBannedSyntaxAnalyzer : DiagnosticAnalyzer
             {
                 var name = query.Substring(kindStart);
                 if (Enum.TryParse<SyntaxKind>(name, ignoreCase: false, out var kind) && kind is not SyntaxKind.None && Enum.IsDefined(typeof(SyntaxKind), kind))
+                {
+                    // Those kinds would silently select nothing
+                    if (SyntaxFacts.IsAnyToken(kind) || TriviaForest.IsIgnoredTriviaKind(kind))
+                        return new BannedSyntaxEntry(span, query, message, Kind: null, Expression: null, Target: BannedSyntaxTarget.Syntax, Severity: null, ErrorMessage: $"'{name}' is a kind of token or of whitespace, which cannot be selected");
+
                     return new BannedSyntaxEntry(span, query, message, kind, Expression: null, Target: BannedSyntaxTarget.Syntax, severity, ErrorMessage: null);
+                }
 
                 return new BannedSyntaxEntry(span, query, message, Kind: null, Expression: null, Target: BannedSyntaxTarget.Syntax, Severity: null, ErrorMessage: $"'{name}' is not a member of SyntaxKind");
             }
@@ -682,6 +694,7 @@ public sealed class DoNotUseBannedSyntaxAnalyzer : DiagnosticAnalyzer
     private sealed class BannedSyntaxConfiguration
     {
         private readonly Dictionary<SyntaxKind, List<BannedSyntaxEntry>> _kinds;
+        private readonly Dictionary<SyntaxKind, List<BannedSyntaxEntry>> _triviaKinds;
         private readonly List<BannedSyntaxEntry> _queries;
         private readonly List<BannedSyntaxEntry> _semanticQueries;
         private readonly List<BannedSyntaxEntry> _operationQueries;
@@ -695,7 +708,14 @@ public sealed class DoNotUseBannedSyntaxAnalyzer : DiagnosticAnalyzer
 
         private BannedSyntaxConfiguration(Dictionary<SyntaxKind, List<BannedSyntaxEntry>> kinds, List<BannedSyntaxEntry> queries, List<BannedSyntaxEntry> semanticQueries, List<BannedSyntaxEntry> operationQueries, List<BannedSyntaxEntry> symbolQueries)
         {
-            _kinds = kinds;
+            // The kinds that are only found in the trivia need to look at the trivia, so the other ones do not pay for them
+            _kinds = [];
+            _triviaKinds = [];
+            foreach (var item in kinds)
+            {
+                (TriviaForest.IsTriviaKind(item.Key.ToString()) ? _triviaKinds : _kinds).Add(item.Key, item.Value);
+            }
+
             _queries = queries;
             _semanticQueries = semanticQueries;
             _operationQueries = operationQueries;
@@ -805,12 +825,46 @@ public sealed class DoNotUseBannedSyntaxAnalyzer : DiagnosticAnalyzer
                 }
             }
 
+            if (_triviaKinds.Count > 0)
+            {
+                foreach (var trivia in root.DescendantTrivia(descendIntoTrivia: false))
+                {
+                    var kind = trivia.Kind();
+                    if (kind is SyntaxKind.WhitespaceTrivia or SyntaxKind.EndOfLineTrivia)
+                        continue;
+
+                    if (_triviaKinds.TryGetValue(kind, out var entries))
+                    {
+                        foreach (var entry in entries)
+                        {
+                            sink.Report(TriviaForest.GetSpan(trivia), kind.ToString(), entry);
+                        }
+                    }
+
+                    if (trivia.GetStructure() is not { } structure)
+                        continue;
+
+                    foreach (var node in structure.DescendantNodes())
+                    {
+                        var nodeKind = node.Kind();
+                        if (_triviaKinds.TryGetValue(nodeKind, out var nodeEntries))
+                        {
+                            foreach (var entry in nodeEntries)
+                            {
+                                sink.Report(node.Span, nodeKind.ToString(), entry);
+                            }
+                        }
+                    }
+                }
+            }
+
             // The entries that do not use the semantic model are evaluated on a navigator that does not expose the
             // semantic attributes, so they do not pay for them
             if (_queries.Count > 0)
             {
                 var forest = new SyntaxForest(root, semanticModel: null, _queryFilter, cancellationToken);
-                Evaluate(_queries, new SyntaxNodeXPathNavigator(forest), sink, new BannedSyntaxXsltContext(syntaxNavigatorFactory: null, symbolNavigatorFactory: null, root.SyntaxTree, semanticModel: null, cancellationToken));
+                var navigator = new SyntaxNodeXPathNavigator(forest);
+                Evaluate(_queries, navigator, sink, new BannedSyntaxXsltContext(() => navigator, symbolNavigatorFactory: null, root.SyntaxTree, semanticModel: null, cancellationToken));
             }
 
             if (_semanticQueries.Count > 0 && semanticModel is not null)

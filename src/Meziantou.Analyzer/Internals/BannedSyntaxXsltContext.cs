@@ -8,7 +8,8 @@ namespace Meziantou.Analyzer.Internals;
 
 /// <summary>
 /// The context of the XPath queries of the banned syntax files. It defines the <c>semantic</c>, <c>operation</c> and
-/// <c>symbol</c> prefixes, the <c>syntax</c> function, which returns the syntax nodes of the operations or of the
+/// <c>symbol</c> prefixes, the <c>trivia</c> function, which returns the comments, the directives and the other trivia
+/// of a node, the <c>syntax</c> function, which returns the syntax nodes of the operations or of the
 /// symbols it is given, the <c>symbol</c> function, which returns the symbols of the syntax nodes it is given, and the
 /// semantic functions, which test the type or the symbol of the node they are evaluated on, such as <c>implements</c>
 /// or <c>has-attribute</c>.
@@ -20,6 +21,9 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
 
     /// <summary>The name of the function that returns the symbols of a set of syntax nodes.</summary>
     public const string SymbolFunctionName = "symbol";
+
+    /// <summary>The name of the function that returns the trivia of a node, such as the comments.</summary>
+    public const string TriviaFunctionName = "trivia";
 
     /// <summary>The name of the function that indicates whether the type of a node implements an interface.</summary>
     public const string ImplementsFunctionName = "implements";
@@ -80,6 +84,7 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
     private readonly Dictionary<ISymbol, AttributeDataForest> _attributeForests = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<string, XPathMemberNameMatcher> _memberNameMatchers = new(StringComparer.Ordinal);
     private readonly Dictionary<SyntaxNode, ImmutableArray<ISymbol>> _capturedSymbols = new(ReferenceComparer<SyntaxNode>.Instance);
+    private TriviaForest? _triviaForest;
     private string? _filePath;
 
     /// <param name="syntaxNavigatorFactory">The navigator the <c>syntax</c> function returns the nodes of.</param>
@@ -137,6 +142,7 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
         IXsltContextFunction? function = name switch
         {
             SyntaxFunctionName => new SyntaxFunction(_syntaxNavigatorFactory),
+            TriviaFunctionName => new TriviaFunction(this),
             SymbolFunctionName => new SymbolFunction(_symbolNavigatorFactory),
             ImplementsFunctionName => new TypeRelationFunction(this, TypeRelation.Implements),
             InheritsFromFunctionName => new TypeRelationFunction(this, TypeRelation.InheritsFrom),
@@ -180,6 +186,7 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
         return navigator switch
         {
             SyntaxNodeXPathNavigator { Node: { } node } => GetNodeSymbol(node),
+            TriviaXPathNavigator { Element.Node: { } node } => GetNodeSymbol(node),
             OperationXPathNavigator { Operation: { } operation } => GetReferencedSymbol(operation),
             SymbolXPathNavigator { Element: { } element } => element.Symbol,
             AttributeDataXPathNavigator { Element: { IsAttribute: true } element } => element.Attribute.AttributeClass,
@@ -197,6 +204,7 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
         return navigator switch
         {
             SyntaxNodeXPathNavigator { Node: { } node } => GetNodeType(node),
+            TriviaXPathNavigator { Element.Node: { } node } => GetNodeType(node),
             OperationXPathNavigator { Operation: { } operation } => operation.Type,
             SymbolXPathNavigator { Element: { } element } => GetTypeOfSymbol(element.Symbol),
             AttributeDataXPathNavigator { Element: { } element } => element.IsAttribute ? element.Attribute.AttributeClass : element.Constant.Type,
@@ -499,6 +507,47 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
         return false;
     }
 
+    // The syntax nodes of an operation, of a symbol or of an attribute, or the node a trivia belongs to
+    private static void AddSyntaxNodes(XPathNavigator navigator, List<SyntaxNode> nodes, HashSet<SyntaxNode> visited)
+    {
+        switch (navigator)
+        {
+            case OperationXPathNavigator { Operation: { } operation }:
+                Add(operation.Syntax);
+                break;
+
+            case SymbolXPathNavigator { Element: { } element } symbolNavigator:
+                foreach (var node in symbolNavigator.Forest.GetSyntaxNodes(element))
+                {
+                    Add(node);
+                }
+
+                break;
+
+            // An argument of an attribute has no syntax of its own, as the arguments of a 'params' array are
+            // several nodes, so it is the syntax of its attribute
+            case AttributeDataXPathNavigator { Element: { } element } attributeNavigator:
+                if (attributeNavigator.Forest.GetSyntaxNode(element) is { } attributeNode)
+                {
+                    Add(attributeNode);
+                }
+
+                break;
+
+            case TriviaXPathNavigator { Group: { } group }:
+                Add(group.Owner);
+                break;
+        }
+
+        void Add(SyntaxNode node)
+        {
+            if (visited.Add(node))
+            {
+                nodes.Add(node);
+            }
+        }
+    }
+
     private sealed class SyntaxFunction(Func<SyntaxNodeXPathNavigator>? syntaxNavigatorFactory) : IXsltContextFunction
     {
         public int Minargs => 1;
@@ -520,36 +569,9 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
             var visited = new HashSet<SyntaxNode>();
             while (items.MoveNext())
             {
-                switch (items.Current)
+                if (items.Current is { } current)
                 {
-                    case OperationXPathNavigator { Operation: { } operation }:
-                        if (visited.Add(operation.Syntax))
-                        {
-                            nodes.Add(operation.Syntax);
-                        }
-
-                        break;
-
-                    case SymbolXPathNavigator { Element: { } element } navigator:
-                        foreach (var node in navigator.Forest.GetSyntaxNodes(element))
-                        {
-                            if (visited.Add(node))
-                            {
-                                nodes.Add(node);
-                            }
-                        }
-
-                        break;
-
-                    // An argument of an attribute has no syntax of its own, as the arguments of a 'params' array are
-                    // several nodes, so it is the syntax of its attribute
-                    case AttributeDataXPathNavigator { Element: { } element } navigator:
-                        if (navigator.Forest.GetSyntaxNode(element) is { } attributeNode && visited.Add(attributeNode))
-                        {
-                            nodes.Add(attributeNode);
-                        }
-
-                        break;
+                    AddSyntaxNodes(current, nodes, visited);
                 }
             }
 
@@ -589,7 +611,13 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
             var visited = new HashSet<SymbolElement>();
             while (items.MoveNext())
             {
-                if (items.Current is not SyntaxNodeXPathNavigator { Node: { } node })
+                var node = items.Current switch
+                {
+                    SyntaxNodeXPathNavigator navigator => navigator.Node,
+                    TriviaXPathNavigator navigator => navigator.Element?.Node,
+                    _ => null,
+                };
+                if (node is null)
                     continue;
 
                 symbolNavigator ??= symbolNavigatorFactory();
@@ -710,6 +738,100 @@ internal sealed class BannedSyntaxXsltContext : XsltContext
                 foreach (var root in forest.Roots)
                 {
                     navigators.Add(attributeNavigator.CreateAt(root));
+                }
+            }
+        }
+    }
+
+    // trivia() returns the trivia that belong to the context node, and trivia(nodes) the ones that belong to the nodes
+    private sealed class TriviaFunction(BannedSyntaxXsltContext context) : IXsltContextFunction
+    {
+        public int Minargs => 0;
+
+        public int Maxargs => 1;
+
+        public XPathResultType ReturnType => XPathResultType.NodeSet;
+
+        public XPathResultType[] ArgTypes { get; } = [XPathResultType.NodeSet];
+
+        public object Invoke(XsltContext xsltContext, object[] args, XPathNavigator docContext)
+        {
+            if (context._syntaxNavigatorFactory is null)
+                return NavigatorIterator.Empty;
+
+            // The trivia are only collected when an entry uses the function
+            var forest = context._triviaForest ??= TriviaForest.Create(context._syntaxNavigatorFactory().Forest);
+            var nodes = new List<SyntaxNode>();
+            var visited = new HashSet<SyntaxNode>();
+            if (args.Length is 0)
+            {
+                Add(docContext);
+            }
+            else if (args is [XPathNodeIterator items])
+            {
+                while (items.MoveNext())
+                {
+                    if (items.Current is { } current)
+                    {
+                        Add(current);
+                    }
+                }
+            }
+
+            List<TriviaXPathNavigator>? navigators = null;
+            foreach (var node in nodes)
+            {
+                if (forest.GetGroup(node) is not { } group)
+                    continue;
+
+                var navigator = new TriviaXPathNavigator(group);
+                navigators ??= [];
+                foreach (var element in group.Roots)
+                {
+                    navigators.Add(navigator.CreateAt(element));
+                }
+            }
+
+            if (navigators is null)
+                return NavigatorIterator.Empty;
+
+            // The trivia of a node can be in the middle of the ones of another node
+            return new NavigatorIterator([.. navigators.OrderBy(navigator => navigator.Element!.Trivia.FullSpan.Start)], index: -1);
+
+            void Add(XPathNavigator navigator)
+            {
+                switch (navigator)
+                {
+                    case SyntaxNodeXPathNavigator syntaxNavigator:
+                        AddNode(syntaxNavigator.Node ?? forest.Root);
+                        break;
+
+                    // The trivia have no trivia
+                    case TriviaXPathNavigator:
+                        break;
+
+                    default:
+                        var count = nodes.Count;
+                        AddSyntaxNodes(navigator, nodes, visited);
+
+                        // The documentation of a field is the one of the declaration that contains its variable
+                        for (var i = nodes.Count - 1; i >= count; i--)
+                        {
+                            if (nodes[i] is VariableDeclaratorSyntax { Parent.Parent: BaseFieldDeclarationSyntax declaration })
+                            {
+                                AddNode(declaration);
+                            }
+                        }
+
+                        break;
+                }
+            }
+
+            void AddNode(SyntaxNode node)
+            {
+                if (visited.Add(node))
+                {
+                    nodes.Add(node);
                 }
             }
         }

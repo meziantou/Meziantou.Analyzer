@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
 using AnalyzerTest = Meziantou.Analyzer.Test.Harness.CSharpAnalyzerTest<
     Meziantou.Analyzer.Rules.DoNotUseBannedSyntaxAnalyzer>;
@@ -4346,6 +4347,565 @@ public sealed class DoNotUseBannedSyntaxAnalyzerTests
     [InlineData("//symbol:Local[is-captured(.)]")]
     [InlineData("//GotoStatement[file-path('a')]")]
     public Task InvalidEntry_SemanticFunctionArgumentCount_Reported(string query)
+    {
+        var test = new AnalyzerTest { MarkupOptions = MarkupOptions.UseFirstDescriptor };
+        test.TestState.AdditionalFiles.Add(("BannedSyntaxes.txt", "{|#0:" + query + "|}"));
+        test.TestCode = """
+            class Sample
+            {
+            }
+            """;
+        test.ExpectedDiagnostics.Add(new DiagnosticResult("MA0241", DiagnosticSeverity.Warning).WithLocation(0));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_ArrangeActAssert_NoDiagnostic()
+    {
+        var test = CreateTest("//MethodDeclaration[has-attribute('System.ObsoleteAttribute')][not(trivia(Block)[@Text='Arrange']/following-sibling::*[@Text='Act']/following-sibling::*[@Text='Assert'])]/@Identifier");
+        test.TestCode = """
+            class Sample
+            {
+                [System.Obsolete]
+                void M()
+                {
+                    // Arrange
+                    var a = 1;
+
+                    //Act
+                    a++;
+
+                    /* Assert */
+                    a++;
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_ArrangeActAssert_WrongOrder()
+    {
+        var test = CreateTest("//MethodDeclaration[has-attribute('System.ObsoleteAttribute')][not(trivia(Block)[@Text='Arrange']/following-sibling::*[@Text='Act']/following-sibling::*[@Text='Assert'])]/@Identifier");
+        test.TestCode = """
+            class Sample
+            {
+                [System.Obsolete]
+                void {|#0:M|}()
+                {
+                    // Act
+                    // Arrange
+                    // Assert
+                }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "MethodDeclaration/@Identifier", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_ArrangeActAssert_StringLiteral()
+    {
+        var test = CreateTest("//MethodDeclaration[has-attribute('System.ObsoleteAttribute')][not(trivia(Block)[@Text='Arrange']/following-sibling::*[@Text='Act']/following-sibling::*[@Text='Assert'])]/@Identifier");
+        test.TestCode = """
+            class Sample
+            {
+                [System.Obsolete]
+                void {|#0:M|}()
+                {
+                    var a = "// Arrange // Act // Assert";
+                }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "MethodDeclaration/@Identifier", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_ArrangeActAssert_Missing()
+    {
+        var test = CreateTest("//MethodDeclaration[has-attribute('System.ObsoleteAttribute')][not(trivia(Block)[@Text='Arrange']/following-sibling::*[@Text='Act']/following-sibling::*[@Text='Assert'])]/@Identifier");
+        test.TestCode = """
+            class Sample
+            {
+                [System.Obsolete]
+                void {|#0:M|}()
+                {
+                    // Arrange
+                    // Actually
+                    // Assert
+                }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "MethodDeclaration/@Identifier", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Owner()
+    {
+        var test = CreateTest("trivia(//Block)");
+        test.TestCode = """
+            class Sample
+            {
+                // not in the block
+                void M()
+                {
+                    {|#0:// before|}
+                    var a = /* in the initializer */ 1; {|#1:// after|}
+                    {|#2:/* last */|}
+                } // not in the block
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "SingleLineCommentTrivia", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(1, "SingleLineCommentTrivia", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(2, "MultiLineCommentTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Attribute()
+    {
+        var test = CreateTest("trivia(//Block)/@Text");
+        test.TestCode = """
+            class Sample
+            {
+                void M()
+                {
+                    {|#0:// a|}
+                }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "SingleLineCommentTrivia/@Text", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Value()
+    {
+        var test = CreateTest("trivia(//Block)[.='a']");
+        test.TestCode = """
+            class Sample
+            {
+                void M()
+                {
+                    {|#0:// a|}
+                    // b
+                    {|#1:/* a */|}
+                }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "SingleLineCommentTrivia", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(1, "MultiLineCommentTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_AllOfTheFile_InSourceOrder()
+    {
+        var test = CreateTest("trivia(//*)[2]");
+        test.TestCode = """
+            // file
+            class Sample
+            {
+                int a = {|#0:/* initializer */|} 0; // after
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "MultiLineCommentTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_TopOfFile()
+    {
+        var test = CreateTest("trivia(/)");
+
+        // The suppression check adds a #pragma directive to the file, which the query selects
+        test.TestBehaviors |= TestBehaviors.SkipSuppressionCheck;
+        test.TestCode = """
+            {|#0:// file|}
+            class Sample
+            {
+                // other
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "SingleLineCommentTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Syntax()
+    {
+        var test = CreateTest("syntax(trivia(//*)[.='a'])");
+        test.TestCode = """
+            class Sample
+            {
+                void M()
+                {|#0:{
+                    // a
+                }|}
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "Block", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_SymbolPrefix()
+    {
+        var test = CreateTest("//symbol:Method[trivia(syntax(.)/Block)[.='TODO']]");
+        test.TestCode = """
+            class Sample
+            {
+                void {|#0:A|}()
+                {
+                    // TODO
+                }
+
+                void B()
+                {
+                }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "symbol:Method", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_OperationPrefix()
+    {
+        var test = CreateTest("trivia(//operation:Block)");
+        test.TestCode = """
+            class Sample
+            {
+                void A()
+                {
+                    {|#0:// TODO|}
+                }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "SingleLineCommentTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Documentation_MissingSummary()
+    {
+        var test = CreateTest("//MethodDeclaration[not(trivia()//XmlElement[XmlElementStartTag/XmlName/@LocalName='summary'])]/@Identifier");
+        test.TestCode = """
+            class Sample
+            {
+                /// <summary>a</summary>
+                [System.Obsolete]
+                void A() { }
+
+                /// <remarks>a</remarks>
+                void {|#0:B|}() { }
+
+                void {|#1:C|}() { }
+
+                /**
+                 * <summary>a</summary>
+                 */
+                void D() { }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "MethodDeclaration/@Identifier", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(1, "MethodDeclaration/@Identifier", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Documentation_Symbol()
+    {
+        var test = CreateTest("//symbol:*[trivia()/XmlElement]");
+        test.TestCode = """
+            /// <summary>a</summary>
+            class {|#0:Sample|}
+            {
+                /// <summary>a</summary>
+                int {|#1:a|} = 0, {|#2:b|} = 0;
+
+                /// <summary>a</summary>
+                event System.Action {|#3:E|} { add { } remove { } }
+
+                int c = 0;
+            }
+
+            enum Values
+            {
+                /// <summary>a</summary>
+                {|#4:A|},
+                B,
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "symbol:NamedType", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(1, "symbol:Field", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(2, "symbol:Field", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(3, "symbol:Event", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(4, "symbol:Field", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Documentation_Span()
+    {
+        var test = CreateTest("trivia(//MethodDeclaration)");
+        test.TestCode = """
+            class Sample
+            {
+                {|#0:/// <summary>a</summary>
+                /// <remarks>b</remarks>|}
+                void M() { }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "SingleLineDocumentationCommentTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Documentation_Text()
+    {
+        var test = CreateTest("trivia(//MethodDeclaration)//XmlElement[normalize-space(.)='<summary> a b </summary>']");
+        test.TestCode = """
+            class Sample
+            {
+                /// {|#0:<summary>
+                /// a
+                /// b
+                /// </summary>|}
+                void A() { }
+
+                /**
+                 * {|#1:<summary>
+                 * a
+                 * b
+                 * </summary>|}
+                 */
+                void B() { }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "XmlElement", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(1, "XmlElement", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Documentation_CrefSemantic()
+    {
+        var test = CreateTest("trivia(//MethodDeclaration)//NameMemberCref[@semantic:SymbolDocumentationId='M:Sample.A']");
+        test.TestCode = """
+            class Sample
+            {
+                /// <see cref="{|#0:A|}"/> <see cref="B"/>
+                void A() { }
+
+                void B() { }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "NameMemberCref", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Documentation_CrefSymbol()
+    {
+        var test = CreateTest("symbol(trivia(//MethodDeclaration)//NameMemberCref)");
+        test.TestCode = """
+            class Sample
+            {
+                /// <see cref="B"/>
+                void A() { }
+
+                void {|#0:B|}() { }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "symbol:Method", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Documentation_CrefSemanticFunction()
+    {
+        var test = CreateTest("trivia(//MethodDeclaration)//NameMemberCref[is-from-current-assembly()]");
+        test.TestCode = """
+            class Sample
+            {
+                /// <see cref="{|#0:A|}"/> <see cref="string"/>
+                void A() { }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "NameMemberCref", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_AllAttributes()
+    {
+        var test = CreateTest("trivia(//*)/descendant-or-self::*[@*='abc' or @semantic:Symbol='abc']");
+        test.TestCode = """
+            #pragma warning disable CS0168
+            class Sample
+            {
+                /// <see cref="A"/> <paramref name="x"/> <!-- a -->
+                void A(int x) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_Directive()
+    {
+        var test = CreateTest("trivia(//*)[self::RegionDirectiveTrivia or self::PragmaWarningDirectiveTrivia[@DisableOrRestoreKeyword='disable']]");
+
+        // The suppression check adds a #pragma directive to the file, which the query selects
+        test.TestBehaviors |= TestBehaviors.SkipSuppressionCheck;
+        test.TestCode = """
+            {|#0:#pragma warning disable CS0168|}
+            class Sample
+            {
+                {|#1:#region Name|}
+                #endregion
+            #pragma warning restore CS0168
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "PragmaWarningDirectiveTrivia", ""));
+        test.ExpectedDiagnostics.Add(Diagnostic(1, "RegionDirectiveTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_DirectiveText()
+    {
+        var test = CreateTest("trivia(//*)[@Text='#region Name']");
+        test.TestCode = """
+            class Sample
+            {
+                {|#0:#region Name|}
+                #endregion
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "RegionDirectiveTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_DisabledText()
+    {
+        var test = CreateTest("trivia(//*)[self::DisabledTextTrivia[@Text='int a;']]");
+        test.TestCode = """
+            class Sample
+            {
+            #if UNDEFINED
+                {|#0:int a;|}
+            #endif
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "DisabledTextTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Kind_Comment()
+    {
+        var test = CreateTest("SingleLineCommentTrivia");
+        test.TestCode = """
+            {|#0:// a|}
+            class Sample
+            {
+                /* b */
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "SingleLineCommentTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Kind_Directive()
+    {
+        var test = CreateTest("//RegionDirectiveTrivia");
+        test.TestCode = """
+            class Sample
+            {
+                {|#0:#region Name|}
+                #endregion
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "RegionDirectiveTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Kind_DocumentationNode()
+    {
+        var test = CreateTest("XmlEmptyElement");
+        test.TestCode = """
+            class Sample
+            {
+                /// {|#0:<inheritdoc />|}
+                void M() { }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "XmlEmptyElement", ""));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Trivia_DocumentationModeNone()
+    {
+        var test = CreateTest("trivia(//*)");
+
+        // The suppression check adds a #pragma directive to the file, which the query selects
+        test.TestBehaviors |= TestBehaviors.SkipSuppressionCheck;
+        test.SolutionTransforms.Add((solution, projectId) => solution.WithProjectParseOptions(projectId, ((CSharpParseOptions)solution.GetProject(projectId)!.ParseOptions!).WithDocumentationMode(DocumentationMode.None)));
+        test.TestCode = """
+            class Sample
+            {
+                {|#0:/// <summary>a</summary>|}
+                void M() { }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(Diagnostic(0, "SingleLineCommentTrivia", ""));
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("PlusToken")]
+    [InlineData("//PublicKeyword")]
+    [InlineData("WhitespaceTrivia")]
+    [InlineData("EndOfLineTrivia")]
+    [InlineData("DocumentationCommentExteriorTrivia")]
+    [InlineData("trivia(//Block, //Block)")]
+    public Task InvalidEntry_Trivia_Reported(string query)
     {
         var test = new AnalyzerTest { MarkupOptions = MarkupOptions.UseFirstDescriptor };
         test.TestState.AdditionalFiles.Add(("BannedSyntaxes.txt", "{|#0:" + query + "|}"));

@@ -110,6 +110,11 @@ internal sealed class SyntaxNodeXPathNavigator : XPathNavigator, IBannedSyntaxNa
     public static bool IsSemanticName(string name) => SemanticNames.ContainsKey(name);
 
     /// <summary>
+    /// The syntax tree the navigator moves in.
+    /// </summary>
+    public SyntaxForest Forest => _forest;
+
+    /// <summary>
     /// The node the navigator is positioned on, or the node that owns the attribute the navigator is positioned on.
     /// </summary>
     public SyntaxNode? Node => _node;
@@ -374,7 +379,7 @@ internal sealed class SyntaxNodeXPathNavigator : XPathNavigator, IBannedSyntaxNa
         return false;
     }
 
-    private static string GetKindName(SyntaxKind kind) => KindNames.GetOrAdd(kind, static kind => kind.ToString());
+    internal static string GetKindName(SyntaxKind kind) => KindNames.GetOrAdd(kind, static kind => kind.ToString());
 
     private static Dictionary<string, string> CreateSemanticNames(string[] names)
     {
