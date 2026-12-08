@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Meziantou.Analyzer.Internals;
 using Meziantou.Framework.Roslyn;
 using Microsoft.CodeAnalysis;
@@ -103,6 +104,46 @@ public sealed class CompilationTypeCacheTests
             foreach (var metadataName in metadataNames)
             {
                 AssertSameTypes(compilation, metadataName);
+            }
+        }
+    }
+
+    [Fact]
+    public void ReturnsTheSameTypesAsRoslyn_CompilationsSharingReferences()
+    {
+        // The types of the references are cached for the compilations that share their references, while each compilation declares its own types
+        var library = CreateLibrary("Library", """
+            namespace Shared
+            {
+                public class DeclaredInLibrary { public class Nested { } }
+                public class DeclaredInCompilationAndLibrary { public class Nested { } }
+                public class Outer { private class PrivateNested { } }
+            }
+            """);
+        var declaringCompilation = CreateCompilation("""
+            namespace Shared
+            {
+                public class DeclaredInCompilationAndLibrary { }
+                public class DeclaredInCompilation { }
+            }
+            """, library);
+        var compilation = declaringCompilation.ReplaceSyntaxTree(declaringCompilation.SyntaxTrees.Single(), CSharpSyntaxTree.ParseText("class Sample { }", cancellationToken: TestContext.Current.CancellationToken));
+        var aliasedCompilation = compilation.WithReferences([.. FrameworkReferences, library.WithAliases(["Alias"])]);
+        Compilation[] compilations =
+        [
+            compilation,
+            declaringCompilation,
+            compilation.WithOptions(compilation.Options.WithMetadataImportOptions(MetadataImportOptions.All)),
+            aliasedCompilation,
+            aliasedCompilation.ReplaceSyntaxTree(aliasedCompilation.SyntaxTrees.Single(), declaringCompilation.SyntaxTrees.Single()),
+        ];
+
+        Assert.Same(ImmutableCollectionsMarshal.AsArray(compilation.ExternalReferences), ImmutableCollectionsMarshal.AsArray(declaringCompilation.ExternalReferences));
+        foreach (var currentCompilation in compilations)
+        {
+            foreach (var metadataName in (string[])["System.String", "Shared.DeclaredInLibrary", "Shared.DeclaredInLibrary+Nested", "Shared.DeclaredInCompilationAndLibrary", "Shared.DeclaredInCompilationAndLibrary+Nested", "Shared.DeclaredInCompilation", "Shared.Outer+PrivateNested"])
+            {
+                AssertSameTypes(currentCompilation, metadataName);
             }
         }
     }
