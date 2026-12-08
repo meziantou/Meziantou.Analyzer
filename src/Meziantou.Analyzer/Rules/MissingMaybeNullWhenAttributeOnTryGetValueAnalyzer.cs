@@ -22,11 +22,11 @@ public sealed class MissingMaybeNullWhenAttributeOnTryGetValueAnalyzer : Diagnos
 
         context.RegisterCompilationStartAction(ctx =>
         {
-            var maybeNullWhenAttributeSymbol = ctx.Compilation.GetBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute");
+            var maybeNullWhenAttributeSymbol = ctx.Compilation.GetCachedBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute");
             if (maybeNullWhenAttributeSymbol is null)
                 return;
 
-            var idictionaryOfTSymbol = ctx.Compilation.GetTypeByMetadataName("System.Collections.Generic.IDictionary`2");
+            var idictionaryOfTSymbol = ctx.Compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IDictionary`2");
             if (idictionaryOfTSymbol is null)
                 return;
 

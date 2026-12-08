@@ -26,7 +26,7 @@ public sealed class UseSystemThreadingLockInsteadOfObjectAnalyzer : DiagnosticAn
 
         context.RegisterCompilationStartAction(context =>
         {
-            var lockType = context.Compilation.GetBestTypeByMetadataName("System.Threading.Lock");
+            var lockType = context.Compilation.GetCachedBestTypeByMetadataName("System.Threading.Lock");
             if (lockType is null)
                 return;
 

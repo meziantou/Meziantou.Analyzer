@@ -22,7 +22,7 @@ public sealed class UseValueFactoryWhenUsingConcurrentDictionaryAnalyzer : Diagn
 
         context.RegisterCompilationStartAction(context =>
         {
-            var concurrentDictionarySymbol = context.Compilation.GetTypeByMetadataName("System.Collections.Concurrent.ConcurrentDictionary`2");
+            var concurrentDictionarySymbol = context.Compilation.GetCachedTypeByMetadataName("System.Collections.Concurrent.ConcurrentDictionary`2");
             if (concurrentDictionarySymbol is null)
                 return;
 

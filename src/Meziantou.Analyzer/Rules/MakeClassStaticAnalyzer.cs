@@ -85,7 +85,7 @@ public sealed class MakeClassStaticAnalyzer : DiagnosticAnalyzer
         // so a concurrent set is used instead of locking on every reference.
         private readonly ConcurrentHashSet<ITypeSymbol> _cannotBeStaticClasses = new(SymbolEqualityComparer.Default);
 
-        public INamedTypeSymbol? CoClassAttributeSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.InteropServices.CoClassAttribute");
+        public INamedTypeSymbol? CoClassAttributeSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.InteropServices.CoClassAttribute");
 
         public void AnalyzeNamedTypeSymbol(SymbolAnalysisContext context)
         {

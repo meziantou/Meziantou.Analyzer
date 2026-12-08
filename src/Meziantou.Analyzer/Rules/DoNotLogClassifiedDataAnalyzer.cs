@@ -38,13 +38,13 @@ public sealed class DoNotLogClassifiedDataAnalyzer : DiagnosticAnalyzer
     {
         public AnalyzerContext(Compilation compilation)
         {
-            LoggerSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.Logging.ILogger");
+            LoggerSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.Logging.ILogger");
             if (LoggerSymbol is null)
                 return;
 
-            LoggerExtensionsSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.Logging.LoggerExtensions");
-            LoggerMessageSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.Logging.LoggerMessage");
-            DataClassificationAttributeSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.Compliance.Classification.DataClassificationAttribute");
+            LoggerExtensionsSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.Logging.LoggerExtensions");
+            LoggerMessageSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.Logging.LoggerMessage");
+            DataClassificationAttributeSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.Compliance.Classification.DataClassificationAttribute");
         }
 
         public INamedTypeSymbol? LoggerSymbol { get; }

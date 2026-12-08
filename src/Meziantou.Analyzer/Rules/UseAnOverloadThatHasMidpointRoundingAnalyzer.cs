@@ -22,13 +22,13 @@ public sealed class UseAnOverloadThatHasMidpointRoundingAnalyzer : DiagnosticAna
 
         context.RegisterCompilationStartAction(context =>
         {
-            var midpointRoundingSymbol = context.Compilation.GetTypeByMetadataName("System.MidpointRounding");
+            var midpointRoundingSymbol = context.Compilation.GetCachedTypeByMetadataName("System.MidpointRounding");
             if (midpointRoundingSymbol is null)
                 return;
 
-            var ifloatingPointSymbol = context.Compilation.GetTypeByMetadataName("System.Numerics.IFloatingPoint`1");
-            var mathSymbol = context.Compilation.GetTypeByMetadataName("System.Math");
-            var mathFSymbol = context.Compilation.GetTypeByMetadataName("System.MathF");
+            var ifloatingPointSymbol = context.Compilation.GetCachedTypeByMetadataName("System.Numerics.IFloatingPoint`1");
+            var mathSymbol = context.Compilation.GetCachedTypeByMetadataName("System.Math");
+            var mathFSymbol = context.Compilation.GetCachedTypeByMetadataName("System.MathF");
             if (ifloatingPointSymbol is null && mathSymbol is null && mathFSymbol is null)
                 return;
 

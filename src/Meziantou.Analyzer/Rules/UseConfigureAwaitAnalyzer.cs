@@ -39,25 +39,25 @@ public sealed class UseConfigureAwaitAnalyzer : DiagnosticAnalyzer
         // System.Threading.Tasks.ConfigureAwaitOptions.ContinueOnCapturedContext
         private const int ConfigureAwaitOptionsContinueOnCapturedContext = 1;
 
-        private INamedTypeSymbol? ConfiguredAsyncDisposableSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredAsyncDisposable");
+        private INamedTypeSymbol? ConfiguredAsyncDisposableSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredAsyncDisposable");
 
-        private INamedTypeSymbol? ConfiguredCancelableAsyncEnumerableSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredCancelableAsyncEnumerable`1");
-        private INamedTypeSymbol? ConfiguredTaskAwaitableSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable");
-        private INamedTypeSymbol? ConfiguredTaskAwaitableOfTSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1");
-        private INamedTypeSymbol? ConfiguredValueTaskAwaitableSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable");
-        private INamedTypeSymbol? ConfiguredValueTaskAwaitableOfTSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1");
-        private INamedTypeSymbol? ConfigureAwaitOptionsSymbol { get; } = compilation.GetTypeByMetadataName("System.Threading.Tasks.ConfigureAwaitOptions");
+        private INamedTypeSymbol? ConfiguredCancelableAsyncEnumerableSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredCancelableAsyncEnumerable`1");
+        private INamedTypeSymbol? ConfiguredTaskAwaitableSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable");
+        private INamedTypeSymbol? ConfiguredTaskAwaitableOfTSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1");
+        private INamedTypeSymbol? ConfiguredValueTaskAwaitableSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable");
+        private INamedTypeSymbol? ConfiguredValueTaskAwaitableOfTSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1");
+        private INamedTypeSymbol? ConfigureAwaitOptionsSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.ConfigureAwaitOptions");
 
-        private INamedTypeSymbol? WPF_DispatcherObject { get; } = compilation.GetTypeByMetadataName("System.Windows.Threading.DispatcherObject");
-        private INamedTypeSymbol? WPF_ICommand { get; } = compilation.GetTypeByMetadataName("System.Windows.Input.ICommand");
-        private INamedTypeSymbol? WinForms_Control { get; } = compilation.GetTypeByMetadataName("System.Windows.Forms.Control");
-        private INamedTypeSymbol? WebForms_WebControl { get; } = compilation.GetTypeByMetadataName("System.Web.UI.WebControls.WebControl");
-        private INamedTypeSymbol? AspNetCore_ControllerBase { get; } = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.ControllerBase");
-        private INamedTypeSymbol? AspNetCore_IRazorPage { get; } = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.Razor.IRazorPage");
-        private INamedTypeSymbol? AspNetCore_ITagHelper { get; } = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Razor.TagHelpers.ITagHelper");
-        private INamedTypeSymbol? AspNetCore_ITagHelperComponent { get; } = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Razor.TagHelpers.ITagHelperComponent");
-        private INamedTypeSymbol? AspNetCore_IFilterMetadata { get; } = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Mvc.Filters.IFilterMetadata");
-        private INamedTypeSymbol? AspNetCore_IComponent { get; } = compilation.GetTypeByMetadataName("Microsoft.AspNetCore.Components.IComponent");
+        private INamedTypeSymbol? WPF_DispatcherObject { get; } = compilation.GetCachedTypeByMetadataName("System.Windows.Threading.DispatcherObject");
+        private INamedTypeSymbol? WPF_ICommand { get; } = compilation.GetCachedTypeByMetadataName("System.Windows.Input.ICommand");
+        private INamedTypeSymbol? WinForms_Control { get; } = compilation.GetCachedTypeByMetadataName("System.Windows.Forms.Control");
+        private INamedTypeSymbol? WebForms_WebControl { get; } = compilation.GetCachedTypeByMetadataName("System.Web.UI.WebControls.WebControl");
+        private INamedTypeSymbol? AspNetCore_ControllerBase { get; } = compilation.GetCachedTypeByMetadataName("Microsoft.AspNetCore.Mvc.ControllerBase");
+        private INamedTypeSymbol? AspNetCore_IRazorPage { get; } = compilation.GetCachedTypeByMetadataName("Microsoft.AspNetCore.Mvc.Razor.IRazorPage");
+        private INamedTypeSymbol? AspNetCore_ITagHelper { get; } = compilation.GetCachedTypeByMetadataName("Microsoft.AspNetCore.Razor.TagHelpers.ITagHelper");
+        private INamedTypeSymbol? AspNetCore_ITagHelperComponent { get; } = compilation.GetCachedTypeByMetadataName("Microsoft.AspNetCore.Razor.TagHelpers.ITagHelperComponent");
+        private INamedTypeSymbol? AspNetCore_IFilterMetadata { get; } = compilation.GetCachedTypeByMetadataName("Microsoft.AspNetCore.Mvc.Filters.IFilterMetadata");
+        private INamedTypeSymbol? AspNetCore_IComponent { get; } = compilation.GetCachedTypeByMetadataName("Microsoft.AspNetCore.Components.IComponent");
 
         public void AnalyzeOperationBlockStart(OperationBlockStartAnalysisContext context)
         {

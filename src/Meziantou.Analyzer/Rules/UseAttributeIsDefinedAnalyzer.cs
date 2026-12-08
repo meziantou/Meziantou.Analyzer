@@ -37,12 +37,12 @@ public sealed class UseAttributeIsDefinedAnalyzer : DiagnosticAnalyzer
 
     private sealed class AnalyzerContext(Compilation compilation)
     {
-        private readonly INamedTypeSymbol? _attributeSymbol = compilation.GetTypeByMetadataName("System.Attribute");
-        private readonly INamedTypeSymbol? _assemblySymbol = compilation.GetTypeByMetadataName("System.Reflection.Assembly");
-        private readonly INamedTypeSymbol? _moduleSymbol = compilation.GetTypeByMetadataName("System.Reflection.Module");
-        private readonly INamedTypeSymbol? _memberInfoSymbol = compilation.GetTypeByMetadataName("System.Reflection.MemberInfo");
-        private readonly INamedTypeSymbol? _typeSymbol = compilation.GetTypeByMetadataName("System.Type");
-        private readonly INamedTypeSymbol? _customAttributeExtensionsSymbol = compilation.GetTypeByMetadataName("System.Reflection.CustomAttributeExtensions");
+        private readonly INamedTypeSymbol? _attributeSymbol = compilation.GetCachedTypeByMetadataName("System.Attribute");
+        private readonly INamedTypeSymbol? _assemblySymbol = compilation.GetCachedTypeByMetadataName("System.Reflection.Assembly");
+        private readonly INamedTypeSymbol? _moduleSymbol = compilation.GetCachedTypeByMetadataName("System.Reflection.Module");
+        private readonly INamedTypeSymbol? _memberInfoSymbol = compilation.GetCachedTypeByMetadataName("System.Reflection.MemberInfo");
+        private readonly INamedTypeSymbol? _typeSymbol = compilation.GetCachedTypeByMetadataName("System.Type");
+        private readonly INamedTypeSymbol? _customAttributeExtensionsSymbol = compilation.GetCachedTypeByMetadataName("System.Reflection.CustomAttributeExtensions");
         private readonly IMethodSymbol? _enumerableAnyMethod = DocumentationCommentId.GetFirstSymbolForDeclarationId(EnumerableAnyMethodDocId, compilation) as IMethodSymbol;
         private readonly IMethodSymbol? _enumerableCountMethod = DocumentationCommentId.GetFirstSymbolForDeclarationId(EnumerableCountMethodDocId, compilation) as IMethodSymbol;
 

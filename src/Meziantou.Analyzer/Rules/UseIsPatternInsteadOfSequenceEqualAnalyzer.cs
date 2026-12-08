@@ -23,10 +23,10 @@ public sealed class UseIsPatternInsteadOfSequenceEqualAnalyzer : DiagnosticAnaly
         context.RegisterCompilationStartAction(context =>
         {
             var compilation = context.Compilation;
-            var memoryExtensionsSymbol = compilation.GetTypeByMetadataName("System.MemoryExtensions");
-            var spanCharSymbol = compilation.GetTypeByMetadataName("System.Span`1")?.Construct(compilation.GetSpecialType(SpecialType.System_Char));
-            var readOnlySpanCharSymbol = compilation.GetTypeByMetadataName("System.ReadOnlySpan`1")?.Construct(compilation.GetSpecialType(SpecialType.System_Char));
-            var stringComparisonSymbol = compilation.GetTypeByMetadataName("System.StringComparison");
+            var memoryExtensionsSymbol = compilation.GetCachedTypeByMetadataName("System.MemoryExtensions");
+            var spanCharSymbol = compilation.GetCachedTypeByMetadataName("System.Span`1")?.Construct(compilation.GetSpecialType(SpecialType.System_Char));
+            var readOnlySpanCharSymbol = compilation.GetCachedTypeByMetadataName("System.ReadOnlySpan`1")?.Construct(compilation.GetSpecialType(SpecialType.System_Char));
+            var stringComparisonSymbol = compilation.GetCachedTypeByMetadataName("System.StringComparison");
             if (memoryExtensionsSymbol is null || spanCharSymbol is null || readOnlySpanCharSymbol is null || stringComparisonSymbol is null)
                 return;
 

@@ -52,23 +52,23 @@ public sealed class DoNotUseDefaultEqualsOnValueTypeAnalyzer : DiagnosticAnalyze
 
         public Context(Compilation compilation)
         {
-            IEqualityComparerSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.IEqualityComparer`1");
-            ValueTypeSymbol = compilation.GetTypeByMetadataName("System.ValueType");
+            IEqualityComparerSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IEqualityComparer`1");
+            ValueTypeSymbol = compilation.GetCachedTypeByMetadataName("System.ValueType");
             if (ValueTypeSymbol is not null)
             {
                 ValueTypeEqualsSymbol = ValueTypeSymbol.GetMembers(nameof(ValueType.Equals)).OfType<IMethodSymbol>().FirstOrDefault();
                 ValueTypeGetHashCodeSymbol = ValueTypeSymbol.GetMembers(nameof(ValueType.GetHashCode)).OfType<IMethodSymbol>().FirstOrDefault();
             }
 
-            ImmutableDictionarySymbol = compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableDictionary");
-            ImmutableHashSetSymbol = compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableHashSet");
+            ImmutableDictionarySymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Immutable.ImmutableDictionary");
+            ImmutableHashSetSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Immutable.ImmutableHashSet");
 
             var types = new List<ITypeSymbol>();
-            types.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.HashSet`1"));
-            types.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.Dictionary`2"));
-            types.AddIfNotNull(compilation.GetTypesByMetadataName("System.Collections.Concurrent.ConcurrentDictionary`2"));
-            types.AddIfNotNull(compilation.GetTypesByMetadataName("System.Collections.Immutable.ImmutableHashSet`1"));
-            types.AddIfNotNull(compilation.GetTypesByMetadataName("System.Collections.Immutable.ImmutableDictionary`2"));
+            types.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.HashSet`1"));
+            types.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.Dictionary`2"));
+            types.AddIfNotNull(compilation.GetCachedTypesByMetadataName("System.Collections.Concurrent.ConcurrentDictionary`2"));
+            types.AddIfNotNull(compilation.GetCachedTypesByMetadataName("System.Collections.Immutable.ImmutableHashSet`1"));
+            types.AddIfNotNull(compilation.GetCachedTypesByMetadataName("System.Collections.Immutable.ImmutableDictionary`2"));
             HashSetSymbols = [.. types];
             Compilation = compilation;
         }

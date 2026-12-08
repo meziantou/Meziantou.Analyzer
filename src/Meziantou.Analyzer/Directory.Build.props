@@ -38,6 +38,8 @@
     <None Include="$(MSBuildThisFileDirectory)..\..\docs\**\*" LinkBase="docs" />
     <EmbeddedResource Include="Resources\*.txt" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+    <!-- The symbols banned in the analyzers only, not in the code fixers, which share BannedSymbols.txt -->
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Analyzers.txt" />
   </ItemGroup>
 
   <ItemGroup>

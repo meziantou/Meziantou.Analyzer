@@ -22,7 +22,7 @@ public sealed class UseEventArgsEmptyAnalyzer : DiagnosticAnalyzer
 
         context.RegisterCompilationStartAction(context =>
         {
-            var type = context.Compilation.GetTypeByMetadataName("System.EventArgs");
+            var type = context.Compilation.GetCachedTypeByMetadataName("System.EventArgs");
             if (type is null)
                 return;
 

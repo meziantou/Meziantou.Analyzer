@@ -13,7 +13,7 @@ internal static class UseRegexSourceGeneratorAnalyzerCommon
     /// </summary>
     internal static bool CanBeAppliedToProperties(Compilation compilation, INamedTypeSymbol generatedRegexAttributeSymbol)
     {
-        var attributeUsageAttributeSymbol = compilation.GetTypeByMetadataName("System.AttributeUsageAttribute");
+        var attributeUsageAttributeSymbol = compilation.GetCachedTypeByMetadataName("System.AttributeUsageAttribute");
         foreach (var attribute in generatedRegexAttributeSymbol.GetAttributes())
         {
             if (attribute.AttributeClass.IsEqualTo(attributeUsageAttributeSymbol))

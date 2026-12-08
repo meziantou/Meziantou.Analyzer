@@ -34,13 +34,13 @@ public sealed class UseTaskUnwrapAnalyzer : DiagnosticAnalyzer
     {
         public AnalyzerContext(Compilation compilation)
         {
-            TaskSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
-            TaskOfTSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1");
+            TaskSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task");
+            TaskOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task`1");
 
-            ConfiguredTaskAwaitableSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable");
-            ConfiguredTaskAwaitableOfTSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1");
+            ConfiguredTaskAwaitableSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable");
+            ConfiguredTaskAwaitableOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1");
 
-            ConfigureAwaitOptionsSymbol = compilation.GetBestTypeByMetadataName("System.Threading.Tasks.ConfigureAwaitOptions");
+            ConfigureAwaitOptionsSymbol = compilation.GetCachedBestTypeByMetadataName("System.Threading.Tasks.ConfigureAwaitOptions");
             SuppressThrowingValue = ConfigureAwaitOptionsSymbol?.GetMembers("SuppressThrowing").OfType<IFieldSymbol>().FirstOrDefault()?.ConstantValue as int?;
 
             if (TaskSymbol is not null && TaskOfTSymbol is not null)

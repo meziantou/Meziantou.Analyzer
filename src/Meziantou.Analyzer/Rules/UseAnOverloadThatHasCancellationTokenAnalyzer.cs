@@ -80,17 +80,17 @@ public sealed class UseAnOverloadThatHasCancellationTokenAnalyzer : DiagnosticAn
         private readonly HashSet<ISymbol> _excludedSymbols = AnnotationExclusions.GetExcludedSymbols(compilation, AnnotationAttributes.IsExcludeFromCancellationTokenAnalysisAttributeSymbol);
         private readonly AvailableValueFinder _cancellationTokenFinder = CreateCancellationTokenFinder(compilation);
 
-        public INamedTypeSymbol CancellationTokenSymbol { get; } = compilation.GetTypeByMetadataName("System.Threading.CancellationToken")!;  // Not nullable as it is checked before registering the Operation actions
-        public INamedTypeSymbol? CancellationTokenSourceSymbol { get; } = compilation.GetTypeByMetadataName("System.Threading.CancellationTokenSource");
-        private INamedTypeSymbol? ConfiguredCancelableAsyncEnumerableSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredCancelableAsyncEnumerable`1");
-        private INamedTypeSymbol? EnumeratorCancellationAttributeSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.EnumeratorCancellationAttribute");
+        public INamedTypeSymbol CancellationTokenSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Threading.CancellationToken")!;  // Not nullable as it is checked before registering the Operation actions
+        public INamedTypeSymbol? CancellationTokenSourceSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Threading.CancellationTokenSource");
+        private INamedTypeSymbol? ConfiguredCancelableAsyncEnumerableSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredCancelableAsyncEnumerable`1");
+        private INamedTypeSymbol? EnumeratorCancellationAttributeSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.EnumeratorCancellationAttribute");
 
         private static AvailableValueFinder CreateCancellationTokenFinder(Compilation compilation)
         {
-            var cancellationTokenSymbol = compilation.GetTypeByMetadataName("System.Threading.CancellationToken");
-            var taskSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
-            var taskOfTSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1");
-            var xunitTestContextSymbol = compilation.GetTypeByMetadataName("Xunit.TestContext");
+            var cancellationTokenSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.CancellationToken");
+            var taskSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task");
+            var taskOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task`1");
+            var xunitTestContextSymbol = compilation.GetCachedTypeByMetadataName("Xunit.TestContext");
             return new AvailableValueFinder(
                 isSearchedType: type => type.IsEqualTo(cancellationTokenSymbol),
                 isIgnoredType: type => type.IsEqualTo(taskSymbol) || type.OriginalDefinition.IsEqualTo(taskOfTSymbol),

@@ -94,15 +94,15 @@ public sealed class LoggerParameterTypeAnalyzer : DiagnosticAnalyzer
             var compilation = context.Compilation;
             Configuration = LoggerConfigurationFile.Empty;
 
-            LoggerSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.Logging.ILogger");
-            SerilogILoggerSymbol = compilation.GetTypeByMetadataName("Serilog.ILogger");
-            SerilogLogSymbol = compilation.GetTypeByMetadataName("Serilog.Log");
+            LoggerSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.Logging.ILogger");
+            SerilogILoggerSymbol = compilation.GetCachedTypeByMetadataName("Serilog.ILogger");
+            SerilogLogSymbol = compilation.GetCachedTypeByMetadataName("Serilog.Log");
             if (LoggerSymbol is null && SerilogILoggerSymbol is null && SerilogLogSymbol is null)
                 return;
 
-            LoggerExtensionsSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.Logging.LoggerExtensions");
-            LoggerMessageSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.Logging.LoggerMessage");
-            LoggerMessageAttributeSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.Logging.LoggerMessageAttribute");
+            LoggerExtensionsSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.Logging.LoggerExtensions");
+            LoggerMessageSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.Logging.LoggerMessage");
+            LoggerMessageAttributeSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.Logging.LoggerMessageAttribute");
 
             SerilogLoggerEnrichmentConfigurationWithPropertySymbol = DocumentationCommentId.GetFirstSymbolForDeclarationId("M:Serilog.Configuration.LoggerEnrichmentConfiguration.WithProperty(System.String,System.Object,System.Boolean)", compilation);
             SerilogLogForContextSymbol = DocumentationCommentId.GetFirstSymbolForDeclarationId("M:Serilog.Log.ForContext(System.String,System.Object,System.Boolean)", compilation);
@@ -162,7 +162,7 @@ public sealed class LoggerParameterTypeAnalyzer : DiagnosticAnalyzer
                                 if (string.IsNullOrEmpty(typeName))
                                     continue;
 
-                                var type = compilation.GetTypesByMetadataName(typeName);
+                                var type = compilation.GetCachedTypesByMetadataName(typeName);
                                 if (type.Length > 0)
                                 {
                                     types.AddRange(type);

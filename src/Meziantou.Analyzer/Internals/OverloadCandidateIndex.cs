@@ -21,8 +21,15 @@ internal sealed class OverloadCandidateIndex
 
     private static readonly ConditionalWeakTable<Compilation, OverloadCandidateIndex> Instances = new();
 
+    // The symbols of the referenced assemblies are shared by the compilations that use the same references, such as the
+    // compilations the IDE creates on each edit, and their content does not change, so their types are only indexed once
+    private static readonly ConditionalWeakTable<IAssemblySymbol, Dictionary<string, List<INamedTypeSymbol>>> AssemblyExtensionTypesByMemberName = new();
+
     private readonly Compilation _compilation;
-    private readonly Lazy<Dictionary<string, List<INamedTypeSymbol>>?> _extensionTypesByMemberName;
+
+    // The types that can declare extension methods, indexed by member name: one index for the compilation, one per referenced
+    // assembly, and one for the nested types imported by a using static directive
+    private readonly Lazy<List<Dictionary<string, List<INamedTypeSymbol>>>?> _extensionTypesByMemberName;
     private readonly ConcurrentDictionary<string, ImmutableArray<IMethodSymbol>> _extensionMethodsByName = new(StringComparer.Ordinal);
 
     // The same methods are invoked many times in a compilation, and by several analyzers
@@ -126,31 +133,31 @@ internal sealed class OverloadCandidateIndex
     /// </summary>
     public bool TryGetExtensionMethods(string name, out ImmutableArray<IMethodSymbol> methods)
     {
-        var typesByMemberName = _extensionTypesByMemberName.Value;
-        if (typesByMemberName is null)
+        var typesByMemberNameIndexes = _extensionTypesByMemberName.Value;
+        if (typesByMemberNameIndexes is null)
         {
             methods = ImmutableArray<IMethodSymbol>.Empty;
             return false;
-        }
-
-        if (!typesByMemberName.TryGetValue(name, out var types))
-        {
-            methods = ImmutableArray<IMethodSymbol>.Empty;
-            return true;
         }
 
         // Getting the members of a type declared in a reference loads all its members, so it is only done for the names that are requested
         if (!_extensionMethodsByName.TryGetValue(name, out methods))
         {
             var builder = ImmutableArray.CreateBuilder<IMethodSymbol>();
-            foreach (var type in types)
+            foreach (var typesByMemberName in typesByMemberNameIndexes)
             {
-                var isExtensionBlock = IsExtensionBlock(type);
-                foreach (var member in type.GetMembers(name))
+                if (!typesByMemberName.TryGetValue(name, out var types))
+                    continue;
+
+                foreach (var type in types)
                 {
-                    if (member is IMethodSymbol method && (isExtensionBlock || method.IsExtensionMethod))
+                    var isExtensionBlock = IsExtensionBlock(type);
+                    foreach (var member in type.GetMembers(name))
                     {
-                        builder.Add(method);
+                        if (member is IMethodSymbol method && (isExtensionBlock || method.IsExtensionMethod))
+                        {
+                            builder.Add(method);
+                        }
                     }
                 }
             }
@@ -165,22 +172,22 @@ internal sealed class OverloadCandidateIndex
     /// Indexes, by member name, the types of the compilation and of its references that can declare extension methods.
     /// Only the member names of the types are read, so their members are not loaded.
     /// </summary>
-    private static Dictionary<string, List<INamedTypeSymbol>>? CreateExtensionTypesByMemberName(Compilation compilation)
+    private static List<Dictionary<string, List<INamedTypeSymbol>>>? CreateExtensionTypesByMemberName(Compilation compilation)
     {
         // A script can use the extension methods of the previous submissions, and the usings of the compilation options can import a type
         if (compilation.ScriptCompilationInfo is not null || compilation.Options is CSharpCompilationOptions { Usings.IsEmpty: false })
             return null;
 
-        var result = new Dictionary<string, List<INamedTypeSymbol>>(StringComparer.Ordinal);
-
         // The global namespace of the compilation does not contain the types of the references that only have an extern alias,
         // while their namespaces can be imported
-        var namespaces = new Stack<INamespaceSymbol>();
-        AddAssembly(compilation.Assembly);
+        var indexes = new List<Dictionary<string, List<INamedTypeSymbol>>>();
+        AddIndex(CreateAssemblyExtensionTypesByMemberName(compilation.Assembly));
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
         {
-            AddAssembly(assembly);
+            AddIndex(AssemblyExtensionTypesByMemberName.GetValue(assembly, CreateAssemblyExtensionTypesByMemberName));
         }
+
+        var nestedTypesByMemberName = new Dictionary<string, List<INamedTypeSymbol>>(StringComparer.Ordinal);
 
         // A using static directive is the only way to import the extension methods of a nested type, which can be declared
         // by another language
@@ -201,10 +208,10 @@ internal sealed class OverloadCandidateIndex
 
                     semanticModel ??= compilation.GetSemanticModel(syntaxTree);
                     var symbolInfo = semanticModel.GetSymbolInfo(usingDirective.NamespaceOrType);
-                    AddNestedType(symbolInfo.Symbol);
+                    AddNestedType(nestedTypesByMemberName, symbolInfo.Symbol);
                     foreach (var candidateSymbol in symbolInfo.CandidateSymbols)
                     {
-                        AddNestedType(candidateSymbol);
+                        AddNestedType(nestedTypesByMemberName, candidateSymbol);
                     }
                 }
 
@@ -218,78 +225,95 @@ internal sealed class OverloadCandidateIndex
             }
         }
 
-        return result;
+        AddIndex(nestedTypesByMemberName);
+        return indexes;
 
-        void AddAssembly(IAssemblySymbol assembly)
+        void AddIndex(Dictionary<string, List<INamedTypeSymbol>> index)
         {
-            if (!assembly.MightContainExtensionMethods)
-                return;
-
-            namespaces.Push(assembly.GlobalNamespace);
-            while (namespaces.Count > 0)
+            if (index.Count > 0)
             {
-                foreach (var member in namespaces.Pop().GetMembers())
-                {
-                    if (member is INamespaceSymbol childNamespace)
-                    {
-                        namespaces.Push(childNamespace);
-                    }
-                    else if (member is INamedTypeSymbol type)
-                    {
-                        AddType(type);
-                    }
-                }
+                indexes.Add(index);
             }
         }
 
-        void AddNestedType(ISymbol? symbol)
+        static void AddNestedType(Dictionary<string, List<INamedTypeSymbol>> result, ISymbol? symbol)
         {
             // The types that are not nested are indexed with their assembly
             if (symbol is INamedTypeSymbol { ContainingType: not null } type)
             {
-                AddType(type);
+                AddType(result, type);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Indexes, by member name, the types of an assembly that can declare extension methods.
+    /// Only the member names of the types are read, so their members are not loaded.
+    /// </summary>
+    private static Dictionary<string, List<INamedTypeSymbol>> CreateAssemblyExtensionTypesByMemberName(IAssemblySymbol assembly)
+    {
+        var result = new Dictionary<string, List<INamedTypeSymbol>>(StringComparer.Ordinal);
+        if (!assembly.MightContainExtensionMethods)
+            return result;
+
+        var namespaces = new Stack<INamespaceSymbol>();
+        namespaces.Push(assembly.GlobalNamespace);
+        while (namespaces.Count > 0)
+        {
+            foreach (var member in namespaces.Pop().GetMembers())
+            {
+                if (member is INamespaceSymbol childNamespace)
+                {
+                    namespaces.Push(childNamespace);
+                }
+                else if (member is INamedTypeSymbol type)
+                {
+                    AddType(result, type);
+                }
             }
         }
 
-        void AddType(INamedTypeSymbol type)
+        return result;
+    }
+
+    private static void AddType(Dictionary<string, List<INamedTypeSymbol>> result, INamedTypeSymbol type)
+    {
+        if (!type.MightContainExtensionMethods)
+            return;
+
+        AddMemberNames(result, type);
+
+        // An extension block is a type nested in the static class
+        if (type is { IsStatic: true, IsGenericType: false })
         {
-            if (!type.MightContainExtensionMethods)
-                return;
-
-            AddMemberNames(type);
-
-            // An extension block is a type nested in the static class
-            if (type is { IsStatic: true, IsGenericType: false })
+            foreach (var nestedType in type.GetTypeMembers())
             {
-                foreach (var nestedType in type.GetTypeMembers())
+                if (IsExtensionBlock(nestedType))
                 {
-                    if (IsExtensionBlock(nestedType))
-                    {
-                        AddMemberNames(nestedType);
-                    }
+                    AddMemberNames(result, nestedType);
                 }
             }
         }
+    }
 
-        void AddMemberNames(INamedTypeSymbol type)
+    private static void AddMemberNames(Dictionary<string, List<INamedTypeSymbol>> result, INamedTypeSymbol type)
+    {
+        foreach (var memberName in type.MemberNames)
         {
-            foreach (var memberName in type.MemberNames)
+            // The constructors (.ctor and .cctor) are not extension methods
+            if (memberName is ['.', ..])
+                continue;
+
+            if (!result.TryGetValue(memberName, out var types))
             {
-                // The constructors (.ctor and .cctor) are not extension methods
-                if (memberName is ['.', ..])
-                    continue;
+                types = [];
+                result.Add(memberName, types);
+            }
 
-                if (!result.TryGetValue(memberName, out var types))
-                {
-                    types = [];
-                    result.Add(memberName, types);
-                }
-
-                // A type has several members with the same name when the name is overloaded
-                if (types.Count == 0 || !ReferenceEquals(types[^1], type))
-                {
-                    types.Add(type);
-                }
+            // A type has several members with the same name when the name is overloaded
+            if (types.Count == 0 || !ReferenceEquals(types[^1], type))
+            {
+                types.Add(type);
             }
         }
     }

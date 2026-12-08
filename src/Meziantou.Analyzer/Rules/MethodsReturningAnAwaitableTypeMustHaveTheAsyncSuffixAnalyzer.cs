@@ -67,8 +67,8 @@ public sealed class MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffixAnalyze
         private static readonly ImmutableHashSet<string> WellKnownMethodNames = ImmutableHashSet.Create(StringComparer.Ordinal, "ConfigureAwait", "GetAwaiter", "WithCancellation");
 
         private readonly AwaitableTypes _awaitableTypes = new(compilation);
-        private readonly INamedTypeSymbol? _iasyncEnumerableSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.IAsyncEnumerable`1");
-        private readonly INamedTypeSymbol? _benchmarkSymbol = compilation.GetTypeByMetadataName("BenchmarkDotNet.Attributes.BenchmarkAttribute");
+        private readonly INamedTypeSymbol? _iasyncEnumerableSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IAsyncEnumerable`1");
+        private readonly INamedTypeSymbol? _benchmarkSymbol = compilation.GetCachedTypeByMetadataName("BenchmarkDotNet.Attributes.BenchmarkAttribute");
 
         public void AnalyzeSymbol(SymbolAnalysisContext context)
         {

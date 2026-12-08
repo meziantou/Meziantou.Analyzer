@@ -36,9 +36,9 @@ public sealed class FloatingPointToDecimalConversionAnalyzer : DiagnosticAnalyze
             // Test frameworks convert the values of these attributes to the type of the parameters of the test method at runtime
             var testDataAttributes = new[]
             {
-                context.Compilation.GetTypeByMetadataName("Xunit.InlineDataAttribute"),
-                context.Compilation.GetTypeByMetadataName("NUnit.Framework.TestCaseAttribute"),
-                context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.DataRowAttribute"),
+                context.Compilation.GetCachedTypeByMetadataName("Xunit.InlineDataAttribute"),
+                context.Compilation.GetCachedTypeByMetadataName("NUnit.Framework.TestCaseAttribute"),
+                context.Compilation.GetCachedTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.DataRowAttribute"),
             }.WhereNotNull().ToArray();
 
             if (testDataAttributes.Length > 0)

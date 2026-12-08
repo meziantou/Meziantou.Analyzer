@@ -21,9 +21,9 @@ public sealed class StringFormatShouldBeConstantAnalyzer : DiagnosticAnalyzer
         context.ConfigureAnalysisOfGeneratedCode(GeneratedCodeAnalysisFlags.None);
         context.RegisterCompilationStartAction(compilationStartContext =>
         {
-            var formatProviderType = compilationStartContext.Compilation.GetTypeByMetadataName("System.IFormatProvider");
-            var consoleType = compilationStartContext.Compilation.GetTypeByMetadataName("System.Console");
-            var stringBuilderType = compilationStartContext.Compilation.GetTypeByMetadataName("System.Text.StringBuilder");
+            var formatProviderType = compilationStartContext.Compilation.GetCachedTypeByMetadataName("System.IFormatProvider");
+            var consoleType = compilationStartContext.Compilation.GetCachedTypeByMetadataName("System.Console");
+            var stringBuilderType = compilationStartContext.Compilation.GetCachedTypeByMetadataName("System.Text.StringBuilder");
 
             compilationStartContext.RegisterOperationAction(
                 context => Analyze(context, formatProviderType, consoleType, stringBuilderType),

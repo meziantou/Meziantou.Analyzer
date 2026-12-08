@@ -26,33 +26,33 @@ public sealed class RemoveUnnecessaryPartialModifierAnalyzer : DiagnosticAnalyze
         context.RegisterCompilationStartAction(context =>
         {
             var excludedBaseTypes = ImmutableArray.Create(
-                context.Compilation.GetTypeByMetadataName("System.Windows.Controls.UserControl"),
-                context.Compilation.GetTypeByMetadataName("System.Windows.Controls.Page"),
-                context.Compilation.GetTypeByMetadataName("System.Windows.Window"),
-                context.Compilation.GetTypeByMetadataName("System.Windows.Application"));
+                context.Compilation.GetCachedTypeByMetadataName("System.Windows.Controls.UserControl"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Windows.Controls.Page"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Windows.Window"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Windows.Application"));
             var csWinRTCustomMappedInterfaces = ImmutableArray.Create(
-                context.Compilation.GetTypeByMetadataName("System.IDisposable"),
-                context.Compilation.GetTypeByMetadataName("System.IServiceProvider"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.IEnumerable"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.IList"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerable`1"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerator`1"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.Generic.IList`1"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.Generic.IDictionary`2"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyList`1"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyDictionary`2"),
-                context.Compilation.GetTypeByMetadataName("System.Collections.Specialized.INotifyCollectionChanged"),
-                context.Compilation.GetTypeByMetadataName("System.ComponentModel.INotifyDataErrorInfo"),
-                context.Compilation.GetTypeByMetadataName("System.ComponentModel.INotifyPropertyChanged"),
-                context.Compilation.GetTypeByMetadataName("System.Windows.Input.ICommand"));
+                context.Compilation.GetCachedTypeByMetadataName("System.IDisposable"),
+                context.Compilation.GetCachedTypeByMetadataName("System.IServiceProvider"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.IEnumerable"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.IList"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IEnumerable`1"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IEnumerator`1"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IList`1"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IDictionary`2"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IReadOnlyList`1"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IReadOnlyDictionary`2"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Collections.Specialized.INotifyCollectionChanged"),
+                context.Compilation.GetCachedTypeByMetadataName("System.ComponentModel.INotifyDataErrorInfo"),
+                context.Compilation.GetCachedTypeByMetadataName("System.ComponentModel.INotifyPropertyChanged"),
+                context.Compilation.GetCachedTypeByMetadataName("System.Windows.Input.ICommand"));
             var hasCsWinRTAotSupport =
-                context.Compilation.GetTypeByMetadataName("WinRT.WindowsRuntimeTypeAttribute") is not null &&
-                context.Compilation.GetTypeByMetadataName("WinRT.GeneratedBindableCustomPropertyAttribute") is not null &&
-                context.Compilation.GetTypeByMetadataName("WinRT.GeneratedWinRTExposedTypeAttribute") is not null &&
-                context.Compilation.GetTypeByMetadataName("WinRT.WinRTExposedTypeAttribute") is not null;
+                context.Compilation.GetCachedTypeByMetadataName("WinRT.WindowsRuntimeTypeAttribute") is not null &&
+                context.Compilation.GetCachedTypeByMetadataName("WinRT.GeneratedBindableCustomPropertyAttribute") is not null &&
+                context.Compilation.GetCachedTypeByMetadataName("WinRT.GeneratedWinRTExposedTypeAttribute") is not null &&
+                context.Compilation.GetCachedTypeByMetadataName("WinRT.WinRTExposedTypeAttribute") is not null;
             var isMauiCompilation =
-                context.Compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.Application") is not null &&
-                context.Compilation.GetTypeByMetadataName("Microsoft.Maui.Controls.BindableObject") is not null;
+                context.Compilation.GetCachedTypeByMetadataName("Microsoft.Maui.Controls.Application") is not null &&
+                context.Compilation.GetCachedTypeByMetadataName("Microsoft.Maui.Controls.BindableObject") is not null;
 
             context.RegisterSymbolAction(context => AnalyzeNamedTypeSymbol(context, excludedBaseTypes, csWinRTCustomMappedInterfaces, hasCsWinRTAotSupport, isMauiCompilation), SymbolKind.NamedType);
         });

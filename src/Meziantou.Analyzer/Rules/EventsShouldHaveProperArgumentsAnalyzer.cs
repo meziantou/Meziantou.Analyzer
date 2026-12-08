@@ -42,8 +42,8 @@ public sealed class EventsShouldHaveProperArgumentsAnalyzer : DiagnosticAnalyzer
 
         context.RegisterCompilationStartAction(compilationContext =>
         {
-            var eventArgsSymbol = compilationContext.Compilation.GetTypeByMetadataName("System.EventArgs");
-            var multicastDelegateSymbol = compilationContext.Compilation.GetTypeByMetadataName("System.MulticastDelegate");
+            var eventArgsSymbol = compilationContext.Compilation.GetCachedTypeByMetadataName("System.EventArgs");
+            var multicastDelegateSymbol = compilationContext.Compilation.GetCachedTypeByMetadataName("System.MulticastDelegate");
             if (eventArgsSymbol is null || multicastDelegateSymbol is null)
                 return;
 

@@ -22,8 +22,8 @@ public sealed class ThrowIfNullWithNonNullableInstanceAnalyzer : DiagnosticAnaly
 
         context.RegisterCompilationStartAction(context =>
         {
-            var nullableSymbol = context.Compilation.GetTypeByMetadataName("System.Nullable`1");
-            var symbol = context.Compilation.GetTypeByMetadataName("System.ArgumentNullException");
+            var nullableSymbol = context.Compilation.GetCachedTypeByMetadataName("System.Nullable`1");
+            var symbol = context.Compilation.GetCachedTypeByMetadataName("System.ArgumentNullException");
             if (symbol is null)
                 return;
 

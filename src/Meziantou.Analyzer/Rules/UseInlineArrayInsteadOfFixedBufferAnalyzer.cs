@@ -25,7 +25,7 @@ public sealed class UseInlineArrayInsteadOfFixedBufferAnalyzer : DiagnosticAnaly
             if (!context.Compilation.GetCSharpLanguageVersion().IsCSharp12OrGreater())
                 return;
 
-            var inlineArrayAttributeSymbol = context.Compilation.GetBestTypeByMetadataName("System.Runtime.CompilerServices.InlineArrayAttribute");
+            var inlineArrayAttributeSymbol = context.Compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.InlineArrayAttribute");
             if (inlineArrayAttributeSymbol is null)
                 return;
 

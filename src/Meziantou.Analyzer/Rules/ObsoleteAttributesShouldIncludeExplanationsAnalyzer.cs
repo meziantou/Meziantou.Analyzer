@@ -24,7 +24,7 @@ public sealed class ObsoleteAttributesShouldIncludeExplanationsAnalyzer : Diagno
 
         context.RegisterCompilationStartAction(ctx =>
         {
-            var type = ctx.Compilation.GetTypeByMetadataName("System.ObsoleteAttribute");
+            var type = ctx.Compilation.GetCachedTypeByMetadataName("System.ObsoleteAttribute");
             if (type is null)
                 return;
 

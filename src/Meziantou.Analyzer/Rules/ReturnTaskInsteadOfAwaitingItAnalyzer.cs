@@ -62,12 +62,12 @@ public sealed class ReturnTaskInsteadOfAwaitingItAnalyzer : DiagnosticAnalyzer
             _awaitableTypes = new AwaitableTypes(compilation);
             _configuredAwaitableSymbols =
             [
-                compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable"),
-                compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1"),
-                compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable"),
-                compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1"),
+                compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable"),
+                compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1"),
+                compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable"),
+                compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1"),
             ];
-            _configureAwaitOptionsSymbol = compilation.GetBestTypeByMetadataName("System.Threading.Tasks.ConfigureAwaitOptions");
+            _configureAwaitOptionsSymbol = compilation.GetCachedBestTypeByMetadataName("System.Threading.Tasks.ConfigureAwaitOptions");
         }
 
         public bool IsValid => _awaitableTypes.TaskSymbol is not null;

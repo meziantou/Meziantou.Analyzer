@@ -4,43 +4,44 @@ namespace Meziantou.Analyzer.Internals;
 
 internal sealed class CultureSensitiveFormattingContext(Compilation compilation)
 {
-    private readonly HashSet<ISymbol> _excludedMethods = CreateExcludedMethods(compilation);
+    // Resolving the documentation IDs is expensive, and they are only needed when the formatted value is the result of an invocation
+    private readonly Lazy<HashSet<ISymbol>> _excludedMethods = new(() => CreateExcludedMethods(compilation));
     private readonly HashSet<ISymbol> _cultureInsensitiveMembers = CreateCultureInsensitiveMembers(compilation);
 
     // The culture sensitivity of a type only depends on the type and the options, both of which are stable for a compilation
     private readonly ConcurrentDictionary<CultureSensitivityCacheKey, CultureSensitivity> _cultureSensitivityCache = new();
 
-    public INamedTypeSymbol? FormatProviderSymbol { get; } = compilation.GetTypeByMetadataName("System.IFormatProvider");
-    public INamedTypeSymbol? CultureInfoSymbol { get; } = compilation.GetTypeByMetadataName("System.Globalization.CultureInfo");
-    public INamedTypeSymbol? NumberStyleSymbol { get; } = compilation.GetTypeByMetadataName("System.Globalization.NumberStyles");
-    public INamedTypeSymbol? DateTimeStyleSymbol { get; } = compilation.GetTypeByMetadataName("System.Globalization.DateTimeStyles");
-    public INamedTypeSymbol? StringBuilderSymbol { get; } = compilation.GetTypeByMetadataName("System.Text.StringBuilder");
-    public INamedTypeSymbol? StringBuilder_AppendInterpolatedStringHandlerSymbol { get; } = compilation.GetTypeByMetadataName("System.Text.StringBuilder+AppendInterpolatedStringHandler");
-    public INamedTypeSymbol? GuidSymbol { get; } = compilation.GetTypeByMetadataName("System.Guid");
-    public INamedTypeSymbol? EnumSymbol { get; } = compilation.GetTypeByMetadataName("System.Enum");
-    public INamedTypeSymbol? DateTimeOffsetSymbol { get; } = compilation.GetTypeByMetadataName("System.DateTimeOffset");
-    public INamedTypeSymbol? DateOnlySymbol { get; } = compilation.GetTypeByMetadataName("System.DateOnly");
-    public INamedTypeSymbol? TimeOnlySymbol { get; } = compilation.GetTypeByMetadataName("System.TimeOnly");
-    public INamedTypeSymbol? UInt128Symbol { get; } = compilation.GetTypeByMetadataName("System.UInt128");
-    public INamedTypeSymbol? UriSymbol { get; } = compilation.GetTypeByMetadataName("System.Uri");
-    public INamedTypeSymbol? TimeSpanSymbol { get; } = compilation.GetTypeByMetadataName("System.TimeSpan");
-    public INamedTypeSymbol? VersionSymbol { get; } = compilation.GetTypeByMetadataName("System.Version");
-    public INamedTypeSymbol? SystemIFormattableSymbol { get; } = compilation.GetTypeByMetadataName("System.IFormattable");
-    public INamedTypeSymbol? SystemISpanFormattableSymbol { get; } = compilation.GetTypeByMetadataName("System.ISpanFormattable");
-    public INamedTypeSymbol? SystemWindowsFontStretchSymbol { get; } = compilation.GetTypeByMetadataName("System.Windows.FontStretch");
-    public INamedTypeSymbol? SystemWindowsMediaBrushSymbol { get; } = compilation.GetTypeByMetadataName("System.Windows.Media.Brush");
-    public INamedTypeSymbol? NuGetVersioningSemanticVersionSymbol { get; } = compilation.GetTypeByMetadataName("NuGet.Versioning.SemanticVersion");
-    public INamedTypeSymbol? FormattableStringSymbol { get; } = compilation.GetTypeByMetadataName("System.FormattableString");
-    public INamedTypeSymbol? InterpolatedStringHandlerAttributeSymbol { get; } = compilation.GetBestTypeByMetadataName("System.Runtime.CompilerServices.InterpolatedStringHandlerAttribute");
+    public INamedTypeSymbol? FormatProviderSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.IFormatProvider");
+    public INamedTypeSymbol? CultureInfoSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Globalization.CultureInfo");
+    public INamedTypeSymbol? NumberStyleSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Globalization.NumberStyles");
+    public INamedTypeSymbol? DateTimeStyleSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Globalization.DateTimeStyles");
+    public INamedTypeSymbol? StringBuilderSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Text.StringBuilder");
+    public INamedTypeSymbol? StringBuilder_AppendInterpolatedStringHandlerSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Text.StringBuilder+AppendInterpolatedStringHandler");
+    public INamedTypeSymbol? GuidSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Guid");
+    public INamedTypeSymbol? EnumSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Enum");
+    public INamedTypeSymbol? DateTimeOffsetSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.DateTimeOffset");
+    public INamedTypeSymbol? DateOnlySymbol { get; } = compilation.GetCachedTypeByMetadataName("System.DateOnly");
+    public INamedTypeSymbol? TimeOnlySymbol { get; } = compilation.GetCachedTypeByMetadataName("System.TimeOnly");
+    public INamedTypeSymbol? UInt128Symbol { get; } = compilation.GetCachedTypeByMetadataName("System.UInt128");
+    public INamedTypeSymbol? UriSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Uri");
+    public INamedTypeSymbol? TimeSpanSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.TimeSpan");
+    public INamedTypeSymbol? VersionSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Version");
+    public INamedTypeSymbol? SystemIFormattableSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.IFormattable");
+    public INamedTypeSymbol? SystemISpanFormattableSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.ISpanFormattable");
+    public INamedTypeSymbol? SystemWindowsFontStretchSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Windows.FontStretch");
+    public INamedTypeSymbol? SystemWindowsMediaBrushSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Windows.Media.Brush");
+    public INamedTypeSymbol? NuGetVersioningSemanticVersionSymbol { get; } = compilation.GetCachedTypeByMetadataName("NuGet.Versioning.SemanticVersion");
+    public INamedTypeSymbol? FormattableStringSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.FormattableString");
+    public INamedTypeSymbol? InterpolatedStringHandlerAttributeSymbol { get; } = compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.InterpolatedStringHandlerAttribute");
 
     /// <summary>Known .NET interpolated string handlers that format values to strings.</summary>
     private INamedTypeSymbol?[] KnownInterpolatedStringHandlerSymbols { get; } = [
-        compilation.GetBestTypeByMetadataName("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler"),
-        compilation.GetTypeByMetadataName("System.Text.StringBuilder+AppendInterpolatedStringHandler"),
-        compilation.GetTypeByMetadataName("System.Diagnostics.Debug+AssertInterpolatedStringHandler"),
-        compilation.GetTypeByMetadataName("System.Diagnostics.Debug+WriteIfInterpolatedStringHandler"),
-        compilation.GetTypeByMetadataName("System.MemoryExtensions+TryWriteInterpolatedStringHandler"),
-        compilation.GetTypeByMetadataName("System.Text.Unicode.Utf8+TryWriteInterpolatedStringHandler"),
+        compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler"),
+        compilation.GetCachedTypeByMetadataName("System.Text.StringBuilder+AppendInterpolatedStringHandler"),
+        compilation.GetCachedTypeByMetadataName("System.Diagnostics.Debug+AssertInterpolatedStringHandler"),
+        compilation.GetCachedTypeByMetadataName("System.Diagnostics.Debug+WriteIfInterpolatedStringHandler"),
+        compilation.GetCachedTypeByMetadataName("System.MemoryExtensions+TryWriteInterpolatedStringHandler"),
+        compilation.GetCachedTypeByMetadataName("System.Text.Unicode.Utf8+TryWriteInterpolatedStringHandler"),
     ];
 
     public bool IsInterpolatedStringHandlerThatFormatsStringValues(ITypeSymbol namedTypeSymbol)
@@ -193,7 +194,7 @@ internal sealed class CultureSensitiveFormattingContext(Compilation compilation)
 
         if (operation is IInvocationOperation invocation)
         {
-            if (_excludedMethods.Contains(invocation.TargetMethod))
+            if (_excludedMethods.Value.Contains(invocation.TargetMethod))
                 return CultureSensitivity.CultureInsensitive;
 
             if (invocation.HasArgumentOfType(FormatProviderSymbol, inherits: true))

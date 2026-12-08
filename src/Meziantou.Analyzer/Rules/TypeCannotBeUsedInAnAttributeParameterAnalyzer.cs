@@ -69,8 +69,8 @@ public sealed class TypeCannotBeUsedInAnAttributeParameterAnalyzer : DiagnosticA
 
     private sealed class AnalyzerContext(Compilation compilation)
     {
-        private readonly ITypeSymbol? _attributeSymbol = compilation.GetTypeByMetadataName("System.Attribute");
-        private readonly ITypeSymbol? _typeSymbol = compilation.GetTypeByMetadataName("System.Type");
+        private readonly ITypeSymbol? _attributeSymbol = compilation.GetCachedTypeByMetadataName("System.Attribute");
+        private readonly ITypeSymbol? _typeSymbol = compilation.GetCachedTypeByMetadataName("System.Type");
 
         public bool IsValid => _attributeSymbol is not null;
 

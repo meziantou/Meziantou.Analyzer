@@ -37,15 +37,15 @@ public sealed class ValidateArgumentsCorrectlyAnalyzer : DiagnosticAnalyzer
         public AnalyzerContext(Compilation compilation)
         {
             var symbols = new List<ISymbol>();
-            symbols.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.IEnumerable"));
-            symbols.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerable`1"));
-            symbols.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.IAsyncEnumerable`1"));
-            symbols.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.IEnumerator"));
-            symbols.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerator`1"));
-            symbols.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.IAsyncEnumerator`1"));
+            symbols.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.IEnumerable"));
+            symbols.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IEnumerable`1"));
+            symbols.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IAsyncEnumerable`1"));
+            symbols.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.IEnumerator"));
+            symbols.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IEnumerator`1"));
+            symbols.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IAsyncEnumerator`1"));
             _symbols = new HashSet<ISymbol>(symbols, SymbolEqualityComparer.Default);
 
-            _argumentExceptionSymbol = compilation.GetTypeByMetadataName("System.ArgumentException");
+            _argumentExceptionSymbol = compilation.GetCachedTypeByMetadataName("System.ArgumentException");
         }
 
         public bool CanContainsYield(IMethodSymbol methodSymbol)

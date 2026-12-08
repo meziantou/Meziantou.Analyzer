@@ -54,11 +54,11 @@ public sealed class UseAnOverloadThatHasTimeProviderAnalyzer : DiagnosticAnalyze
         private readonly OverloadFinder _overloadFinder = new(compilation);
         private readonly AvailableValueFinder _timeProviderFinder = CreateTimeProviderFinder(compilation);
 
-        public INamedTypeSymbol TimeProviderSymbol { get; } = compilation.GetTypeByMetadataName("System.TimeProvider")!; // not null as we check it in the constructor
+        public INamedTypeSymbol TimeProviderSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.TimeProvider")!; // not null as we check it in the constructor
 
         private static AvailableValueFinder CreateTimeProviderFinder(Compilation compilation)
         {
-            var timeProviderSymbol = compilation.GetTypeByMetadataName("System.TimeProvider");
+            var timeProviderSymbol = compilation.GetCachedTypeByMetadataName("System.TimeProvider");
 
             // A type that derives from TimeProvider can be passed as a TimeProvider
             return new AvailableValueFinder(isSearchedType: type => type.IsOrInheritsFrom(timeProviderSymbol));

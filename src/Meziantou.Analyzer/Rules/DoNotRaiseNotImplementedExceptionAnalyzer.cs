@@ -23,7 +23,7 @@ public sealed class DoNotRaiseNotImplementedExceptionAnalyzer : DiagnosticAnalyz
         context.RegisterCompilationStartAction(ctx =>
         {
             var compilation = ctx.Compilation;
-            var type = compilation.GetTypeByMetadataName("System.NotImplementedException");
+            var type = compilation.GetCachedTypeByMetadataName("System.NotImplementedException");
 
             if (type is not null)
             {
