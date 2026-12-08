@@ -22,8 +22,8 @@ public sealed class MarkAttributesWithAttributeUsageAttributeAnalyzer : Diagnost
 
         context.RegisterCompilationStartAction(compilationContext =>
         {
-            var attributeType = compilationContext.Compilation.GetTypeByMetadataName("System.Attribute");
-            var attributeUsageAttributeType = compilationContext.Compilation.GetTypeByMetadataName("System.AttributeUsageAttribute");
+            var attributeType = compilationContext.Compilation.GetCachedTypeByMetadataName("System.Attribute");
+            var attributeUsageAttributeType = compilationContext.Compilation.GetCachedTypeByMetadataName("System.AttributeUsageAttribute");
             if (attributeType is null || attributeUsageAttributeType is null)
                 return;
 

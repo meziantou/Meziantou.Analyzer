@@ -31,7 +31,7 @@ public sealed class SimplifyCallerArgumentExpressionAnalyzer : DiagnosticAnalyze
 
     private sealed class AnalyzerContext(Compilation compilation)
     {
-        private readonly ITypeSymbol _callerArgumentExpressionAttribute = compilation.GetBestTypeByMetadataName("System.Runtime.CompilerServices.CallerArgumentExpressionAttribute")!;
+        private readonly ITypeSymbol _callerArgumentExpressionAttribute = compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.CallerArgumentExpressionAttribute")!;
 
         public bool IsValid => _callerArgumentExpressionAttribute is not null;
 

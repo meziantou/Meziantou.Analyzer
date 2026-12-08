@@ -38,28 +38,28 @@ public sealed partial class NamedParameterAnalyzer : DiagnosticAnalyzer
         context.RegisterCompilationStartAction(context =>
         {
             var objectType = context.Compilation.GetSpecialType(SpecialType.System_Object);
-            var taskTokenType = context.Compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
-            var taskGenericTokenType = context.Compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1");
-            var valueTaskTokenType = context.Compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask");
-            var valueTaskGenericTokenType = context.Compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
-            var taskCompletionSourceType = context.Compilation.GetTypeByMetadataName("System.Threading.Tasks.TaskCompletionSource`1");
-            var volatileType = context.Compilation.GetTypeByMetadataName("System.Threading.Volatile");
-            var methodBaseTokenType = context.Compilation.GetTypeByMetadataName("System.Reflection.MethodBase");
-            var fieldInfoTokenType = context.Compilation.GetTypeByMetadataName("System.Reflection.FieldInfo");
-            var propertyInfoTokenType = context.Compilation.GetTypeByMetadataName("System.Reflection.PropertyInfo");
-            var msTestAssertTokenType = context.Compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.Assert");
-            var nunitAssertTokenType = context.Compilation.GetTypeByMetadataName("NUnit.Framework.Assert");
-            var xunitAssertTokenType = context.Compilation.GetTypeByMetadataName("Xunit.Assert");
-            var keyValuePairTokenType = context.Compilation.GetTypeByMetadataName("System.Collections.Generic.KeyValuePair`2");
-            var propertyBuilderType = context.Compilation.GetTypeByMetadataName("Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder`1");
-            var syntaxNodeType = context.Compilation.GetTypeByMetadataName("Microsoft.CodeAnalysis.SyntaxNode");
-            var expressionType = context.Compilation.GetTypeByMetadataName("System.Linq.Expressions.Expression");
+            var taskTokenType = context.Compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task");
+            var taskGenericTokenType = context.Compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task`1");
+            var valueTaskTokenType = context.Compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.ValueTask");
+            var valueTaskGenericTokenType = context.Compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
+            var taskCompletionSourceType = context.Compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.TaskCompletionSource`1");
+            var volatileType = context.Compilation.GetCachedTypeByMetadataName("System.Threading.Volatile");
+            var methodBaseTokenType = context.Compilation.GetCachedTypeByMetadataName("System.Reflection.MethodBase");
+            var fieldInfoTokenType = context.Compilation.GetCachedTypeByMetadataName("System.Reflection.FieldInfo");
+            var propertyInfoTokenType = context.Compilation.GetCachedTypeByMetadataName("System.Reflection.PropertyInfo");
+            var msTestAssertTokenType = context.Compilation.GetCachedTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.Assert");
+            var nunitAssertTokenType = context.Compilation.GetCachedTypeByMetadataName("NUnit.Framework.Assert");
+            var xunitAssertTokenType = context.Compilation.GetCachedTypeByMetadataName("Xunit.Assert");
+            var keyValuePairTokenType = context.Compilation.GetCachedTypeByMetadataName("System.Collections.Generic.KeyValuePair`2");
+            var propertyBuilderType = context.Compilation.GetCachedTypeByMetadataName("Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder`1");
+            var syntaxNodeType = context.Compilation.GetCachedTypeByMetadataName("Microsoft.CodeAnalysis.SyntaxNode");
+            var expressionType = context.Compilation.GetCachedTypeByMetadataName("System.Linq.Expressions.Expression");
             var operationUtilities = new OperationUtilities(context.Compilation);
 
             // The attribute can be defined in multiple assemblies, so all the types with that name are considered.
             // When the compilation doesn't contain the attribute, no parameter can be annotated with it,
             // so the arguments don't need to be bound to look for it.
-            var hasRequireNamedArgumentAttribute = !context.Compilation.GetTypesByMetadataName("Meziantou.Analyzer.Annotations.RequireNamedArgumentAttribute").IsEmpty;
+            var hasRequireNamedArgumentAttribute = !context.Compilation.GetCachedTypesByMetadataName("Meziantou.Analyzer.Annotations.RequireNamedArgumentAttribute").IsEmpty;
 
             // The rule needs the argument bound to its parameter. Registering on the operation gives the bound
             // argument directly, whereas calling GetOperation from a syntax node action is much more expensive.

@@ -23,7 +23,7 @@ public sealed class DontUseDangerousThreadingMethodsAnalyzer : DiagnosticAnalyze
         context.RegisterCompilationStartAction(context =>
         {
             // The types are looked up once per compilation instead of once per matching invocation
-            var threadSymbols = context.Compilation.GetTypesByMetadataName("System.Threading.Thread");
+            var threadSymbols = context.Compilation.GetCachedTypesByMetadataName("System.Threading.Thread");
             if (threadSymbols.IsEmpty)
                 return;
 

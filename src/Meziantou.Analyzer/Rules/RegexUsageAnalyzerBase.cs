@@ -35,10 +35,10 @@ public abstract class RegexUsageAnalyzerBase : DiagnosticAnalyzer
 
     private protected sealed class AnalyzerContext(Compilation compilation)
     {
-        private readonly ITypeSymbol? _regexSymbol = compilation.GetTypeByMetadataName("System.Text.RegularExpressions.Regex");
-        private readonly ITypeSymbol? _regexOptionsSymbol = compilation.GetTypeByMetadataName("System.Text.RegularExpressions.RegexOptions");
-        private readonly ITypeSymbol? _generatedRegexAttributeSymbol = compilation.GetTypeByMetadataName("System.Text.RegularExpressions.GeneratedRegexAttribute");
-        private readonly ITypeSymbol? _timeSpanSymbol = compilation.GetTypeByMetadataName("System.TimeSpan");
+        private readonly ITypeSymbol? _regexSymbol = compilation.GetCachedTypeByMetadataName("System.Text.RegularExpressions.Regex");
+        private readonly ITypeSymbol? _regexOptionsSymbol = compilation.GetCachedTypeByMetadataName("System.Text.RegularExpressions.RegexOptions");
+        private readonly ITypeSymbol? _generatedRegexAttributeSymbol = compilation.GetCachedTypeByMetadataName("System.Text.RegularExpressions.GeneratedRegexAttribute");
+        private readonly ITypeSymbol? _timeSpanSymbol = compilation.GetCachedTypeByMetadataName("System.TimeSpan");
 
         public void AnalyzeGeneratedRegexSymbol(SymbolAnalysisContext context)
         {

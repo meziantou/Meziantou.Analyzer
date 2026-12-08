@@ -6,7 +6,7 @@ internal sealed class SimplifyNegatedBooleanExpressionCommon
 
     public SimplifyNegatedBooleanExpressionCommon(Compilation compilation)
     {
-        _halfType = compilation.GetTypeByMetadataName("System.Half");
+        _halfType = compilation.GetCachedTypeByMetadataName("System.Half");
     }
 
     public bool TryMatch(IUnaryOperation operation, out IBinaryOperation binaryOperation)

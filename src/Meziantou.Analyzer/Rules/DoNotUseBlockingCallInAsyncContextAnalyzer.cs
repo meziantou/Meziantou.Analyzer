@@ -78,7 +78,7 @@ public sealed class DoNotUseBlockingCallInAsyncContextAnalyzer : DiagnosticAnaly
             _awaitableTypes = new AwaitableTypes(compilation);
             _overloadFinder = new OverloadFinder(compilation);
 
-            var consoleSymbol = compilation.GetTypeByMetadataName("System.Console");
+            var consoleSymbol = compilation.GetCachedTypeByMetadataName("System.Console");
             if (consoleSymbol is not null)
             {
                 ConsoleErrorAndOutSymbols = [.. consoleSymbol.GetMembers("Out"), .. consoleSymbol.GetMembers("Error")];
@@ -88,58 +88,58 @@ public sealed class DoNotUseBlockingCallInAsyncContextAnalyzer : DiagnosticAnaly
                 ConsoleErrorAndOutSymbols = [];
             }
 
-            ProcessSymbol = compilation.GetTypeByMetadataName("System.Diagnostics.Process");
-            StreamSymbol = compilation.GetTypeByMetadataName("System.IO.Stream");
-            TextWriterSymbol = compilation.GetTypeByMetadataName("System.IO.TextWriter");
-            DbConnectionSymbol = compilation.GetTypeByMetadataName("System.Data.Common.DbConnection");
-            DbCommandSymbol = compilation.GetTypeByMetadataName("System.Data.Common.DbCommand");
-            DbDataReaderSymbol = compilation.GetTypeByMetadataName("System.Data.Common.DbDataReader");
-            DbTransactionSymbol = compilation.GetTypeByMetadataName("System.Data.Common.DbTransaction");
-            DbBatchSymbol = compilation.GetTypeByMetadataName("System.Data.Common.DbBatch");
-            SqliteConnectionSymbol = compilation.GetTypeByMetadataName("Microsoft.Data.Sqlite.SqliteConnection");
-            SqliteCommandSymbol = compilation.GetTypeByMetadataName("Microsoft.Data.Sqlite.SqliteCommand");
-            SqliteDataReaderSymbol = compilation.GetTypeByMetadataName("Microsoft.Data.Sqlite.SqliteDataReader");
-            CancellationTokenSymbol = compilation.GetTypeByMetadataName("System.Threading.CancellationToken");
-            ObsoleteAttributeSymbol = compilation.GetTypeByMetadataName("System.ObsoleteAttribute");
+            ProcessSymbol = compilation.GetCachedTypeByMetadataName("System.Diagnostics.Process");
+            StreamSymbol = compilation.GetCachedTypeByMetadataName("System.IO.Stream");
+            TextWriterSymbol = compilation.GetCachedTypeByMetadataName("System.IO.TextWriter");
+            DbConnectionSymbol = compilation.GetCachedTypeByMetadataName("System.Data.Common.DbConnection");
+            DbCommandSymbol = compilation.GetCachedTypeByMetadataName("System.Data.Common.DbCommand");
+            DbDataReaderSymbol = compilation.GetCachedTypeByMetadataName("System.Data.Common.DbDataReader");
+            DbTransactionSymbol = compilation.GetCachedTypeByMetadataName("System.Data.Common.DbTransaction");
+            DbBatchSymbol = compilation.GetCachedTypeByMetadataName("System.Data.Common.DbBatch");
+            SqliteConnectionSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Data.Sqlite.SqliteConnection");
+            SqliteCommandSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Data.Sqlite.SqliteCommand");
+            SqliteDataReaderSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Data.Sqlite.SqliteDataReader");
+            CancellationTokenSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.CancellationToken");
+            ObsoleteAttributeSymbol = compilation.GetCachedTypeByMetadataName("System.ObsoleteAttribute");
 
-            TaskSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
-            TaskOfTSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1");
-            TaskAwaiterSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.TaskAwaiter");
-            TaskAwaiterOfTSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.TaskAwaiter`1");
+            TaskSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task");
+            TaskOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task`1");
+            TaskAwaiterSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.TaskAwaiter");
+            TaskAwaiterOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.TaskAwaiter`1");
 
-            ValueTaskSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask");
-            ValueTaskOfTSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
-            ValueTaskAwaiterSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ValueTaskAwaiter");
-            ValueTaskAwaiterOfTSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ValueTaskAwaiter`1");
-            ConfiguredTaskAwaiterSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable+ConfiguredTaskAwaiter");
-            ConfiguredTaskAwaiterOfTSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1+ConfiguredTaskAwaiter");
-            ConfiguredValueTaskAwaiterSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable+ConfiguredValueTaskAwaiter");
-            ConfiguredValueTaskAwaiterOfTSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1+ConfiguredValueTaskAwaiter");
+            ValueTaskSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.ValueTask");
+            ValueTaskOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
+            ValueTaskAwaiterSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ValueTaskAwaiter");
+            ValueTaskAwaiterOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ValueTaskAwaiter`1");
+            ConfiguredTaskAwaiterSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable+ConfiguredTaskAwaiter");
+            ConfiguredTaskAwaiterOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1+ConfiguredTaskAwaiter");
+            ConfiguredValueTaskAwaiterSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable+ConfiguredValueTaskAwaiter");
+            ConfiguredValueTaskAwaiterOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1+ConfiguredValueTaskAwaiter");
 
-            ThreadSymbol = compilation.GetTypeByMetadataName("System.Threading.Thread");
-            SemaphoreSlimSymbol = compilation.GetTypeByMetadataName("System.Threading.SemaphoreSlim");
-            TimeSpanSymbol = compilation.GetTypeByMetadataName("System.TimeSpan");
+            ThreadSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Thread");
+            SemaphoreSlimSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.SemaphoreSlim");
+            TimeSpanSymbol = compilation.GetCachedTypeByMetadataName("System.TimeSpan");
 
-            DbContextSymbol = compilation.GetTypeByMetadataName("Microsoft.EntityFrameworkCore.DbContext");
-            DbSetSymbol = compilation.GetTypeByMetadataName("Microsoft.EntityFrameworkCore.DbSet`1");
-            DbContextFactorySymbol = compilation.GetTypeByMetadataName("Microsoft.EntityFrameworkCore.IDbContextFactory`1");
+            DbContextSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.EntityFrameworkCore.DbContext");
+            DbSetSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.EntityFrameworkCore.DbSet`1");
+            DbContextFactorySymbol = compilation.GetCachedTypeByMetadataName("Microsoft.EntityFrameworkCore.IDbContextFactory`1");
 
-            ServiceProviderServiceExtensionsSymbol = compilation.GetTypeByMetadataName("Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions");
+            ServiceProviderServiceExtensionsSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions");
             if (ServiceProviderServiceExtensionsSymbol is not null)
             {
                 ServiceProviderServiceExtensions_CreateScopeSymbol = ServiceProviderServiceExtensionsSymbol.GetMembers("CreateScope").FirstOrDefault();
                 ServiceProviderServiceExtensions_CreateAsyncScopeSymbol = ServiceProviderServiceExtensionsSymbol.GetMembers("CreateAsyncScope").FirstOrDefault();
             }
 
-            Moq_MockSymbol = compilation.GetTypeByMetadataName("Moq.Mock`1");
+            Moq_MockSymbol = compilation.GetCachedTypeByMetadataName("Moq.Mock`1");
 
             // Detect test frameworks
-            var xunitAssertSymbol = compilation.GetTypeByMetadataName("Xunit.Assert");
-            var nunitAssertSymbol = compilation.GetTypeByMetadataName("NUnit.Framework.Assert");
-            var msTestAssertSymbol = compilation.GetTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.Assert");
+            var xunitAssertSymbol = compilation.GetCachedTypeByMetadataName("Xunit.Assert");
+            var nunitAssertSymbol = compilation.GetCachedTypeByMetadataName("NUnit.Framework.Assert");
+            var msTestAssertSymbol = compilation.GetCachedTypeByMetadataName("Microsoft.VisualStudio.TestTools.UnitTesting.Assert");
             IsTestProject = xunitAssertSymbol is not null || nunitAssertSymbol is not null || msTestAssertSymbol is not null;
 
-            TemporaryDirectorySymbol = compilation.GetTypeByMetadataName("Meziantou.Framework.TemporaryDirectory");
+            TemporaryDirectorySymbol = compilation.GetCachedTypeByMetadataName("Meziantou.Framework.TemporaryDirectory");
 
             var taskAwaiterLikeSymbols = new List<INamedTypeSymbol>(8);
             taskAwaiterLikeSymbols.AddIfNotNull(TaskAwaiterSymbol);

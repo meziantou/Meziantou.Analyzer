@@ -13,7 +13,7 @@ internal static class SymbolNameFormatter
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
 
     /// <summary>
-    /// The name of a type as <see cref="Compilation.GetTypeByMetadataName(string)"/> expects it,
+    /// The name of a type as <see cref="CompilationTypeCache.GetCachedTypeByMetadataName(Compilation, string)"/> expects it,
     /// with the arity suffix and without the type arguments: <c>System.Collections.Generic.List`1</c>.
     /// </summary>
     public static string? GetMetadataName(ITypeSymbol? symbol)

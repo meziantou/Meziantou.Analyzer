@@ -81,8 +81,8 @@ public sealed class AvoidUnusedInternalTypesAnalyzer : DiagnosticAnalyzer
         // need to be processed again. A type is not added when a reference to the type that contains the reference was
         // ignored while processing it, as the ignored type must be marked as used when the type is referenced elsewhere.
         private readonly ConcurrentHashSet<ITypeSymbol> _processedTypes = new(SymbolEqualityComparer.Default);
-        private readonly INamedTypeSymbol? _dynamicallyAccessedMembersAttribute = compilation.GetBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembersAttribute");
-        private readonly INamedTypeSymbol? _moduleInitializerAttribute = compilation.GetBestTypeByMetadataName("System.Runtime.CompilerServices.ModuleInitializerAttribute");
+        private readonly INamedTypeSymbol? _dynamicallyAccessedMembersAttribute = compilation.GetCachedBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembersAttribute");
+        private readonly INamedTypeSymbol? _moduleInitializerAttribute = compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.ModuleInitializerAttribute");
 
         public void AnalyzeNamedTypeSymbol(SymbolAnalysisContext context)
         {

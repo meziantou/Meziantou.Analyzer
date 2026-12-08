@@ -17,14 +17,14 @@ internal sealed class AwaitableTypes
 
     public AwaitableTypes(Compilation compilation)
     {
-        INotifyCompletionSymbol = compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.INotifyCompletion");
-        AsyncMethodBuilderAttributeSymbol = compilation.GetBestTypeByMetadataName("System.Runtime.CompilerServices.AsyncMethodBuilderAttribute");
-        IAsyncEnumerableSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.IAsyncEnumerable`1");
-        IAsyncEnumeratorSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.IAsyncEnumerator`1");
-        TaskSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
-        TaskOfTSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1");
-        ValueTaskSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask");
-        ValueTaskOfTSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
+        INotifyCompletionSymbol = compilation.GetCachedTypeByMetadataName("System.Runtime.CompilerServices.INotifyCompletion");
+        AsyncMethodBuilderAttributeSymbol = compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.AsyncMethodBuilderAttribute");
+        IAsyncEnumerableSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IAsyncEnumerable`1");
+        IAsyncEnumeratorSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IAsyncEnumerator`1");
+        TaskSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task");
+        TaskOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.Task`1");
+        ValueTaskSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.ValueTask");
+        ValueTaskOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Threading.Tasks.ValueTask`1");
 
         if (INotifyCompletionSymbol is not null)
         {

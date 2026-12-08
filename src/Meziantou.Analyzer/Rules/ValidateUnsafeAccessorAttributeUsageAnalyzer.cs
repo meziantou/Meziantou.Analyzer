@@ -32,7 +32,7 @@ public sealed class ValidateUnsafeAccessorAttributeUsageAnalyzer : DiagnosticAna
 
         context.RegisterCompilationStartAction(context =>
         {
-            var attributeSymbol = context.Compilation.GetBestTypeByMetadataName("System.Runtime.CompilerServices.UnsafeAccessorAttribute");
+            var attributeSymbol = context.Compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.UnsafeAccessorAttribute");
             if (attributeSymbol is null)
                 return;
 

@@ -8,9 +8,9 @@ internal sealed class OverloadFinder(Compilation compilation)
     /// </summary>
     public const string NamespaceToImportPropertyName = "NamespaceToImport";
 
-    private readonly ITypeSymbol? _obsoleteSymbol = compilation.GetTypeByMetadataName("System.ObsoleteAttribute");
-    private readonly ITypeSymbol? _experimentalSymbol = compilation.GetBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.ExperimentalAttribute");
-    private readonly INamedTypeSymbol? _ienumerableOfTSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.IEnumerable`1");
+    private readonly ITypeSymbol? _obsoleteSymbol = compilation.GetCachedTypeByMetadataName("System.ObsoleteAttribute");
+    private readonly ITypeSymbol? _experimentalSymbol = compilation.GetCachedBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.ExperimentalAttribute");
+    private readonly INamedTypeSymbol? _ienumerableOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IEnumerable`1");
     private readonly OverloadCandidateIndex _candidateIndex = OverloadCandidateIndex.Get(compilation);
     private readonly Lazy<Dictionary<string, List<IMethodSymbol>>> _extensionMethodsByName = new(() => CreateExtensionMethodsByName(compilation));
 

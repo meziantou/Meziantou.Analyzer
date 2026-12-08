@@ -129,18 +129,18 @@ public sealed class OptimizeLinqUsageAnalyzer : DiagnosticAnalyzer
     {
         public AnalyzerContext(Compilation compilation)
         {
-            EnumerableSymbol = compilation.GetTypeByMetadataName("System.Linq.Enumerable");
-            QueryableSymbol = compilation.GetTypeByMetadataName("System.Linq.Queryable");
+            EnumerableSymbol = compilation.GetCachedTypeByMetadataName("System.Linq.Enumerable");
+            QueryableSymbol = compilation.GetCachedTypeByMetadataName("System.Linq.Queryable");
             ExtensionMethodOwnerTypes.AddIfNotNull(EnumerableSymbol);
             ExtensionMethodOwnerTypes.AddIfNotNull(QueryableSymbol);
 
-            ExpressionOfTSymbol = compilation.GetTypeByMetadataName("System.Linq.Expressions.Expression`1");
-            ICollectionOfTSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.ICollection`1");
-            IReadOnlyCollectionOfTSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyCollection`1");
-            ListOfTSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.List`1");
-            IListOfTSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.IList`1");
-            IReadOnlyListOfTSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlyList`1");
-            ICollectionSymbol = compilation.GetTypeByMetadataName("System.Collections.ICollection");
+            ExpressionOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Linq.Expressions.Expression`1");
+            ICollectionOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.ICollection`1");
+            IReadOnlyCollectionOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IReadOnlyCollection`1");
+            ListOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.List`1");
+            IListOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IList`1");
+            IReadOnlyListOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IReadOnlyList`1");
+            ICollectionSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.ICollection");
 
             HasEnumerableOrderMethod = DocumentationCommentId.GetFirstSymbolForDeclarationId("M:System.Linq.Enumerable.Order``1(System.Collections.Generic.IEnumerable{``0})", compilation) is not null;
         }

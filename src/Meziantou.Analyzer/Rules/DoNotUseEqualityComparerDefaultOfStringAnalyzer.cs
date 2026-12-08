@@ -27,8 +27,8 @@ public sealed class DoNotUseEqualityComparerDefaultOfStringAnalyzer : Diagnostic
 
             // Comparer<string>.Default is culture-sensitive, and EqualityComparer<string>.Default is ordinal.
             // Both hide the comparison actually used, so an explicit StringComparer is preferred.
-            var equalityComparerStringSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.EqualityComparer`1")?.Construct(stringType);
-            var comparerStringSymbol = compilation.GetTypeByMetadataName("System.Collections.Generic.Comparer`1")?.Construct(stringType);
+            var equalityComparerStringSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.EqualityComparer`1")?.Construct(stringType);
+            var comparerStringSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.Comparer`1")?.Construct(stringType);
             if (equalityComparerStringSymbol is null && comparerStringSymbol is null)
                 return;
 

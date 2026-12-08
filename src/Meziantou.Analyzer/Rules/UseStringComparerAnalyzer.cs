@@ -139,13 +139,13 @@ public sealed class UseStringComparerAnalyzer : DiagnosticAnalyzer
 
         public INamedTypeSymbol? EqualityComparerStringType { get; } = GetIEqualityComparerString(compilation);
         public INamedTypeSymbol? ComparerStringType { get; } = GetIComparerString(compilation);
-        public INamedTypeSymbol? EnumerableType { get; } = compilation.GetTypeByMetadataName("System.Linq.Enumerable");
-        public INamedTypeSymbol? QueryableType { get; } = compilation.GetTypeByMetadataName("System.Linq.Queryable");
-        public INamedTypeSymbol? ISetType { get; } = compilation.GetTypeByMetadataName("System.Collections.Generic.ISet`1")?.Construct(compilation.GetSpecialType(SpecialType.System_String));
-        public INamedTypeSymbol? IReadOnlySetType { get; } = compilation.GetTypeByMetadataName("System.Collections.Generic.IReadOnlySet`1")?.Construct(compilation.GetSpecialType(SpecialType.System_String));
-        public INamedTypeSymbol? IImmutableSetType { get; } = compilation.GetTypeByMetadataName("System.Collections.Immutable.IImmutableSet`1")?.Construct(compilation.GetSpecialType(SpecialType.System_String));
-        public INamedTypeSymbol? MeziantouFrameworkAssertType { get; } = compilation.GetTypeByMetadataName("Meziantou.Framework.Assertions.Assert");
-        public INamedTypeSymbol? XunitAssertType { get; } = compilation.GetTypeByMetadataName("Xunit.Assert");
+        public INamedTypeSymbol? EnumerableType { get; } = compilation.GetCachedTypeByMetadataName("System.Linq.Enumerable");
+        public INamedTypeSymbol? QueryableType { get; } = compilation.GetCachedTypeByMetadataName("System.Linq.Queryable");
+        public INamedTypeSymbol? ISetType { get; } = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.ISet`1")?.Construct(compilation.GetSpecialType(SpecialType.System_String));
+        public INamedTypeSymbol? IReadOnlySetType { get; } = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IReadOnlySet`1")?.Construct(compilation.GetSpecialType(SpecialType.System_String));
+        public INamedTypeSymbol? IImmutableSetType { get; } = compilation.GetCachedTypeByMetadataName("System.Collections.Immutable.IImmutableSet`1")?.Construct(compilation.GetSpecialType(SpecialType.System_String));
+        public INamedTypeSymbol? MeziantouFrameworkAssertType { get; } = compilation.GetCachedTypeByMetadataName("Meziantou.Framework.Assertions.Assert");
+        public INamedTypeSymbol? XunitAssertType { get; } = compilation.GetCachedTypeByMetadataName("Xunit.Assert");
 
         public void AnalyzeConstructor(OperationAnalysisContext ctx)
         {
@@ -467,14 +467,14 @@ public sealed class UseStringComparerAnalyzer : DiagnosticAnalyzer
         private static HashSet<INamedTypeSymbol> BuildKnownOrdinalTypes(Compilation compilation)
         {
             var result = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.HashSet`1"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.Dictionary`2"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Generic.OrderedDictionary`2"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Concurrent.ConcurrentDictionary`2"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableDictionary`2"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableHashSet`1"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Frozen.FrozenDictionary`2"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Frozen.FrozenSet`1"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.HashSet`1"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.Dictionary`2"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Generic.OrderedDictionary`2"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Concurrent.ConcurrentDictionary`2"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Immutable.ImmutableDictionary`2"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Immutable.ImmutableHashSet`1"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Frozen.FrozenDictionary`2"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Frozen.FrozenSet`1"));
             return result;
         }
 
@@ -500,7 +500,7 @@ public sealed class UseStringComparerAnalyzer : DiagnosticAnalyzer
                 "System.Collections.Frozen.FrozenDictionary`2",
             ])
             {
-                result.AddIfNotNull(compilation.GetTypeByMetadataName(metadataName));
+                result.AddIfNotNull(compilation.GetCachedTypeByMetadataName(metadataName));
             }
 
             return result;
@@ -509,18 +509,18 @@ public sealed class UseStringComparerAnalyzer : DiagnosticAnalyzer
         private static HashSet<INamedTypeSymbol> BuildKnownOrdinalContainerTypes(Compilation compilation)
         {
             var result = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Linq.Enumerable"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Linq.Queryable"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableDictionary"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableHashSet"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Frozen.FrozenDictionary"));
-            result.AddIfNotNull(compilation.GetTypeByMetadataName("System.Collections.Frozen.FrozenSet"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Linq.Enumerable"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Linq.Queryable"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Immutable.ImmutableDictionary"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Immutable.ImmutableHashSet"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Frozen.FrozenDictionary"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Collections.Frozen.FrozenSet"));
             return result;
         }
 
         private static INamedTypeSymbol? GetIEqualityComparerString(Compilation compilation)
         {
-            var equalityComparerInterfaceType = compilation.GetTypeByMetadataName("System.Collections.Generic.IEqualityComparer`1");
+            var equalityComparerInterfaceType = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IEqualityComparer`1");
             if (equalityComparerInterfaceType is null)
                 return null;
 
@@ -533,7 +533,7 @@ public sealed class UseStringComparerAnalyzer : DiagnosticAnalyzer
 
         private static INamedTypeSymbol? GetIComparerString(Compilation compilation)
         {
-            var equalityComparerInterfaceType = compilation.GetTypeByMetadataName("System.Collections.Generic.IComparer`1");
+            var equalityComparerInterfaceType = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IComparer`1");
             if (equalityComparerInterfaceType is null)
                 return null;
 

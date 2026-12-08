@@ -43,9 +43,9 @@ public sealed class ClassMustBeSealedAnalyzer : DiagnosticAnalyzer
         private readonly List<ITypeSymbol> _potentialClasses = [];
         private readonly ConcurrentHashSet<ITypeSymbol> _cannotBeSealedClasses = new(SymbolEqualityComparer.Default);
 
-        private INamedTypeSymbol? ExceptionSymbol { get; } = compilation.GetTypeByMetadataName("System.Exception");
-        private INamedTypeSymbol? ComImportSymbol { get; } = compilation.GetTypeByMetadataName("System.Runtime.InteropServices.ComImportAttribute");
-        private INamedTypeSymbol? BenchmarkSymbol { get; } = compilation.GetTypeByMetadataName("BenchmarkDotNet.Attributes.BenchmarkAttribute");
+        private INamedTypeSymbol? ExceptionSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Exception");
+        private INamedTypeSymbol? ComImportSymbol { get; } = compilation.GetCachedTypeByMetadataName("System.Runtime.InteropServices.ComImportAttribute");
+        private INamedTypeSymbol? BenchmarkSymbol { get; } = compilation.GetCachedTypeByMetadataName("BenchmarkDotNet.Attributes.BenchmarkAttribute");
 
         public void AnalyzeNamedTypeSymbol(SymbolAnalysisContext context)
         {

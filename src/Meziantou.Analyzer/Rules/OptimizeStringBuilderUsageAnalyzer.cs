@@ -39,8 +39,8 @@ public sealed class OptimizeStringBuilderUsageAnalyzer : DiagnosticAnalyzer
 
         public AnalyzerContext(Compilation compilation)
         {
-            _stringBuilderSymbol = compilation.GetTypeByMetadataName("System.Text.StringBuilder");
-            _formatProviderSymbol = compilation.GetTypeByMetadataName("System.IFormatProvider");
+            _stringBuilderSymbol = compilation.GetCachedTypeByMetadataName("System.Text.StringBuilder");
+            _formatProviderSymbol = compilation.GetCachedTypeByMetadataName("System.IFormatProvider");
             if (_stringBuilderSymbol is null)
                 return;
 
@@ -64,8 +64,8 @@ public sealed class OptimizeStringBuilderUsageAnalyzer : DiagnosticAnalyzer
 
             // char[] is not included: char[].ToString() returns "System.Char[]", whereas Append(char[]) appends the characters.
             // ReadOnlySpan<char>.ToString() and ReadOnlyMemory<char>.ToString() return the characters.
-            _appendOverloadTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.ReadOnlySpan`1")?.Construct(compilation.GetSpecialType(SpecialType.System_Char)));
-            _appendOverloadTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.ReadOnlyMemory`1")?.Construct(compilation.GetSpecialType(SpecialType.System_Char)));
+            _appendOverloadTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.ReadOnlySpan`1")?.Construct(compilation.GetSpecialType(SpecialType.System_Char)));
+            _appendOverloadTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.ReadOnlyMemory`1")?.Construct(compilation.GetSpecialType(SpecialType.System_Char)));
         }
 
         public bool IsValid => _stringBuilderSymbol is not null;

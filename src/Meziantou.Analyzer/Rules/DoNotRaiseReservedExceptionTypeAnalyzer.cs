@@ -24,16 +24,16 @@ public sealed class DoNotRaiseReservedExceptionTypeAnalyzer : DiagnosticAnalyzer
         {
             var compilation = ctx.Compilation;
             var reservedExceptionTypes = new List<INamedTypeSymbol>();
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.AccessViolationException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.BadImageFormatException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.CannotUnloadAppDomainException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.DataMisalignedException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.ExecutionEngineException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.IndexOutOfRangeException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.InvalidProgramException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.NullReferenceException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.OutOfMemoryException"));
-            reservedExceptionTypes.AddIfNotNull(compilation.GetTypeByMetadataName("System.StackOverflowException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.AccessViolationException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.BadImageFormatException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.CannotUnloadAppDomainException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.DataMisalignedException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.ExecutionEngineException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.IndexOutOfRangeException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.InvalidProgramException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.NullReferenceException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.OutOfMemoryException"));
+            reservedExceptionTypes.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.StackOverflowException"));
 
             if (reservedExceptionTypes.Count != 0)
             {

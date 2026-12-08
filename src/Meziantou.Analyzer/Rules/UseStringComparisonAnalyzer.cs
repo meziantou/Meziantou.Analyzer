@@ -90,11 +90,13 @@ public sealed class UseStringComparisonAnalyzer : DiagnosticAnalyzer
     {
         private readonly OverloadFinder _overloadFinder = new(compilation);
         private readonly OperationUtilities _operationUtilities = new(compilation);
-        private readonly INamedTypeSymbol _stringComparisonSymbol = compilation.GetTypeByMetadataName("System.StringComparison")!;
-        private readonly INamedTypeSymbol? _jobjectSymbol = compilation.GetTypeByMetadataName("Newtonsoft.Json.Linq.JObject");
-        private readonly INamedTypeSymbol? _xunitAssertSymbol = compilation.GetTypeByMetadataName("Xunit.Assert");
-        private readonly INamedTypeSymbol? _meziantouFrameworkAssertSymbol = compilation.GetTypeByMetadataName("Meziantou.Framework.Assertions.Assert");
-        private readonly HashSet<ISymbol> _nonCultureSensitiveSymbols = CreateNonCultureSensitiveSymbols(compilation);
+        private readonly INamedTypeSymbol _stringComparisonSymbol = compilation.GetCachedTypeByMetadataName("System.StringComparison")!;
+        private readonly INamedTypeSymbol? _jobjectSymbol = compilation.GetCachedTypeByMetadataName("Newtonsoft.Json.Linq.JObject");
+        private readonly INamedTypeSymbol? _xunitAssertSymbol = compilation.GetCachedTypeByMetadataName("Xunit.Assert");
+        private readonly INamedTypeSymbol? _meziantouFrameworkAssertSymbol = compilation.GetCachedTypeByMetadataName("Meziantou.Framework.Assertions.Assert");
+
+        // Resolving the documentation IDs is expensive, and they are only needed when an overload is found
+        private readonly Lazy<HashSet<ISymbol>> _nonCultureSensitiveSymbols = new(() => CreateNonCultureSensitiveSymbols(compilation));
 
         public bool IsValid => _stringComparisonSymbol is not null;
 
@@ -153,7 +155,7 @@ public sealed class UseStringComparisonAnalyzer : DiagnosticAnalyzer
             if (method is null)
                 return false;
 
-            if (_nonCultureSensitiveSymbols.Contains(method))
+            if (_nonCultureSensitiveSymbols.Value.Contains(method))
                 return true;
 
             // JObject.Property / TryGetValue / GetValue

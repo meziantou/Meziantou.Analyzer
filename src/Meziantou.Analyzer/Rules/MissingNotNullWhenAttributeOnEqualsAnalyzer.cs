@@ -22,11 +22,11 @@ public sealed class MissingNotNullWhenAttributeOnEqualsAnalyzer : DiagnosticAnal
 
         context.RegisterCompilationStartAction(ctx =>
         {
-            var notNullWhenAttributeSymbol = ctx.Compilation.GetBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.NotNullWhenAttribute");
+            var notNullWhenAttributeSymbol = ctx.Compilation.GetCachedBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.NotNullWhenAttribute");
             if (notNullWhenAttributeSymbol is null)
                 return;
 
-            var iequatableOfTSymbol = ctx.Compilation.GetTypeByMetadataName("System.IEquatable`1");
+            var iequatableOfTSymbol = ctx.Compilation.GetCachedTypeByMetadataName("System.IEquatable`1");
 
             ctx.RegisterSymbolAction(context =>
             {

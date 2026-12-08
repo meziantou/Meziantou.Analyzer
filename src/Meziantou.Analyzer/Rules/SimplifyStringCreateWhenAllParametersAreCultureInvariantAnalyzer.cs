@@ -30,9 +30,9 @@ public sealed class SimplifyStringCreateWhenAllParametersAreCultureInvariantAnal
             if (!ctx.Compilation.GetCSharpLanguageVersion().IsCSharp10OrGreater())
                 return;
 
-            var formatProviderSymbol = ctx.Compilation.GetTypeByMetadataName("System.IFormatProvider");
-            var cultureInfoSymbol = ctx.Compilation.GetTypeByMetadataName("System.Globalization.CultureInfo");
-            var defaultInterpolatedStringHandlerSymbol = ctx.Compilation.GetBestTypeByMetadataName("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler");
+            var formatProviderSymbol = ctx.Compilation.GetCachedTypeByMetadataName("System.IFormatProvider");
+            var cultureInfoSymbol = ctx.Compilation.GetCachedTypeByMetadataName("System.Globalization.CultureInfo");
+            var defaultInterpolatedStringHandlerSymbol = ctx.Compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler");
 
             var stringCreateSymbol = ctx.Compilation.GetSpecialType(SpecialType.System_String)
                 .GetMembers("Create")

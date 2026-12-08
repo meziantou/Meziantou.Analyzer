@@ -23,11 +23,11 @@ public sealed class UsePartialPropertyInsteadOfPartialMethodForGeneratedRegexAna
 
         context.RegisterCompilationStartAction(ctx =>
         {
-            var generatedRegexAttributeSymbol = ctx.Compilation.GetTypeByMetadataName("System.Text.RegularExpressions.GeneratedRegexAttribute");
+            var generatedRegexAttributeSymbol = ctx.Compilation.GetCachedTypeByMetadataName("System.Text.RegularExpressions.GeneratedRegexAttribute");
             if (generatedRegexAttributeSymbol is null || !UseRegexSourceGeneratorAnalyzerCommon.CanBeAppliedToProperties(ctx.Compilation, generatedRegexAttributeSymbol))
                 return;
 
-            var regexSymbol = ctx.Compilation.GetTypeByMetadataName("System.Text.RegularExpressions.Regex");
+            var regexSymbol = ctx.Compilation.GetCachedTypeByMetadataName("System.Text.RegularExpressions.Regex");
             if (regexSymbol is null)
                 return;
 

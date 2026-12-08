@@ -1,0 +1,3 @@
+M:Microsoft.CodeAnalysis.Compilation.GetTypeByMetadataName(System.String); Use GetCachedTypeByMetadataName instead, as Roslyn only caches the last 50 lookups and the analyzers look up hundreds of types per compilation
+M:Microsoft.CodeAnalysis.Compilation.GetTypesByMetadataName(System.String); Use GetCachedTypesByMetadataName instead, as Roslyn only caches the last 50 lookups and the analyzers look up hundreds of types per compilation
+M:Meziantou.Framework.Roslyn.CompilationExtensions.GetBestTypeByMetadataName(Microsoft.CodeAnalysis.Compilation,System.String); Use GetCachedBestTypeByMetadataName instead, as it caches the result for the compilation and skips the references that do not declare the type
