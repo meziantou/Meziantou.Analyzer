@@ -1914,6 +1914,155 @@ public sealed class AvoidUnusedInternalTypesAnalyzerTests
     }
 
     [Fact]
+    public Task InternalClassWithDiagnosticAnalyzerAttribute_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.ReferenceAssemblies = test.ReferenceAssemblies.AddRoslyn();
+        test.TestCode = """
+            using System.Collections.Immutable;
+            using Microsoft.CodeAnalysis;
+            using Microsoft.CodeAnalysis.Diagnostics;
+
+            [DiagnosticAnalyzer(LanguageNames.CSharp)]
+            internal sealed class SampleAnalyzer : DiagnosticAnalyzer
+            {
+                public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [];
+
+                public override void Initialize(AnalysisContext context) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InternalClassWithGeneratorAttribute_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.ReferenceAssemblies = test.ReferenceAssemblies.AddRoslyn();
+        test.TestCode = """
+            using Microsoft.CodeAnalysis;
+
+            [Generator]
+            internal sealed class SampleGenerator : IIncrementalGenerator
+            {
+                public void Initialize(IncrementalGeneratorInitializationContext context) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InternalClassWithAttributeDerivedFromExportAttribute_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.ReferenceAssemblies = test.ReferenceAssemblies.AddRoslyn();
+        test.TestCode = """
+            using System.Collections.Immutable;
+            using System.Threading.Tasks;
+            using Microsoft.CodeAnalysis;
+            using Microsoft.CodeAnalysis.CodeFixes;
+
+            [ExportCodeFixProvider(LanguageNames.CSharp)]
+            internal sealed class SampleCodeFixProvider : CodeFixProvider
+            {
+                public override ImmutableArray<string> FixableDiagnosticIds => [];
+
+                public override Task RegisterCodeFixesAsync(CodeFixContext context) => Task.CompletedTask;
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InternalClassWithSystemCompositionExportAttribute_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.ReferenceAssemblies = test.ReferenceAssemblies.AddSystemComposition();
+        test.TestCode = """
+            [System.Composition.Export]
+            internal sealed class Service
+            {
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InternalClassWithSystemComponentModelCompositionExportAttribute_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.ReferenceAssemblies = test.ReferenceAssemblies.AddSystemComponentModelComposition();
+        test.TestCode = """
+            [System.ComponentModel.Composition.Export]
+            internal sealed class Service
+            {
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InternalClassWithUsedImplicitlyAttribute_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.ReferenceAssemblies = test.ReferenceAssemblies.AddJetBrainsAnnotations();
+        test.TestCode = """
+            [JetBrains.Annotations.UsedImplicitly]
+            internal sealed class Service
+            {
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InternalClassWithUsedImplicitlyAttributeDeclaredInSource_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            [JetBrains.Annotations.UsedImplicitly]
+            internal sealed class Service
+            {
+            }
+
+            namespace JetBrains.Annotations
+            {
+                internal sealed class UsedImplicitlyAttribute : System.Attribute
+                {
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InternalClassWithAttributeMarkedWithMeansImplicitUse_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.ReferenceAssemblies = test.ReferenceAssemblies.AddJetBrainsAnnotations();
+        test.TestCode = """
+            [JetBrains.Annotations.MeansImplicitUse]
+            internal sealed class PluginAttribute : System.Attribute
+            {
+            }
+
+            [Plugin]
+            internal sealed class SamplePlugin
+            {
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task InternalClassAccessingOwnField_Diagnostic()
     {
         var test = CreateTest();

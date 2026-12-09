@@ -36,6 +36,12 @@ internal static class ReferenceAssembliesExtensions
         ]);
 
     /// <summary>
+    /// Adds the JetBrains code annotations, such as <c>[UsedImplicitly]</c>.
+    /// </summary>
+    public static ReferenceAssemblies AddJetBrainsAnnotations(this ReferenceAssemblies referenceAssemblies, string? version = null) =>
+        referenceAssemblies.AddPackages([new PackageIdentity("JetBrains.Annotations", version ?? "2026.2.0")]);
+
+    /// <summary>
     /// Adds the JavaScript interop API of Blazor WebAssembly, in the version matching the .NET version the tests use by default.
     /// </summary>
     public static ReferenceAssemblies AddJSInterop(this ReferenceAssemblies referenceAssemblies, string? version = null) =>
@@ -84,6 +90,12 @@ internal static class ReferenceAssembliesExtensions
         referenceAssemblies.AddPackages([new PackageIdentity("NUnit", version ?? "4.6.1")]);
 
     /// <summary>
+    /// Adds the Roslyn APIs used to write analyzers, source generators and code fixes.
+    /// </summary>
+    public static ReferenceAssemblies AddRoslyn(this ReferenceAssemblies referenceAssemblies, string? version = null) =>
+        referenceAssemblies.AddPackages([new PackageIdentity("Microsoft.CodeAnalysis.Workspaces.Common", version ?? "5.12.0")]);
+
+    /// <summary>
     /// Adds Serilog.
     /// </summary>
     public static ReferenceAssemblies AddSerilog(this ReferenceAssemblies referenceAssemblies, string? version = null) =>
@@ -94,6 +106,18 @@ internal static class ReferenceAssembliesExtensions
     /// </summary>
     public static ReferenceAssemblies AddSqlite(this ReferenceAssemblies referenceAssemblies, string? version = null) =>
         referenceAssemblies.AddPackages([new PackageIdentity("Microsoft.Data.Sqlite.Core", version ?? "10.0.11")]);
+
+    /// <summary>
+    /// Adds the attributes of MEF (<c>System.ComponentModel.Composition</c>), such as <c>[Export]</c>.
+    /// </summary>
+    public static ReferenceAssemblies AddSystemComponentModelComposition(this ReferenceAssemblies referenceAssemblies, string? version = null) =>
+        referenceAssemblies.AddPackages([new PackageIdentity("System.ComponentModel.Composition", version ?? "11.0.1")]);
+
+    /// <summary>
+    /// Adds the attributes of MEF 2 (<c>System.Composition</c>), such as <c>[Export]</c>.
+    /// </summary>
+    public static ReferenceAssemblies AddSystemComposition(this ReferenceAssemblies referenceAssemblies, string? version = null) =>
+        referenceAssemblies.AddPackages([new PackageIdentity("System.Composition.AttributedModel", version ?? "11.0.1")]);
 
     /// <summary>
     /// Adds <c>YamlDotNet</c>.
