@@ -42,36 +42,10 @@ public sealed class AvoidUnusedInternalTypesAnalyzer : DiagnosticAnalyzer
         });
     }
 
-    private static bool IsPotentialUnusedType(INamedTypeSymbol symbol, INamedTypeSymbol? dynamicallyAccessedMembersAttribute, CancellationToken cancellationToken)
-    {
-        // Only analyze types not visible outside of assembly
-        if (symbol.IsVisibleOutsideOfAssembly())
-            return false;
-
-        // Exclude compiler-generated types (e.g., extension types, anonymous types)
-        if (!symbol.CanBeReferencedByName)
-            return false;
-
-        if (symbol.IsImplicitlyDeclared)
-            return false;
-
-        // Exclude unit test classes
-        if (symbol.IsUnitTestClass())
-            return false;
-
-        // Exclude top-level statements
-        if (symbol.IsTopLevelStatement(cancellationToken))
-            return false;
-
-        // Exclude types with DynamicallyAccessedMembers attribute (accessed via reflection)
-        if (dynamicallyAccessedMembersAttribute is not null && symbol.HasAttribute(dynamicallyAccessedMembersAttribute))
-            return false;
-
-        return true;
-    }
-
     private sealed class AnalyzerContext(Compilation compilation)
     {
+        private static readonly string[] JetBrainsAnnotationsNamespace = ["JetBrains", "Annotations"];
+
         private readonly List<ITypeSymbol> _potentialUnusedTypes = [];
         // The used types are collected from the operations of every syntax tree, which are analyzed concurrently,
         // so a concurrent set is used instead of locking on every reference.
@@ -81,13 +55,91 @@ public sealed class AvoidUnusedInternalTypesAnalyzer : DiagnosticAnalyzer
         // need to be processed again. A type is not added when a reference to the type that contains the reference was
         // ignored while processing it, as the ignored type must be marked as used when the type is referenced elsewhere.
         private readonly ConcurrentHashSet<ITypeSymbol> _processedTypes = new(SymbolEqualityComparer.Default);
-        private readonly INamedTypeSymbol? _dynamicallyAccessedMembersAttribute = compilation.GetCachedBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembersAttribute");
+        private readonly HashSet<ITypeSymbol> _usedImplicitlyAttributes = CreateUsedImplicitlyAttributes(compilation);
         private readonly INamedTypeSymbol? _moduleInitializerAttribute = compilation.GetCachedBestTypeByMetadataName("System.Runtime.CompilerServices.ModuleInitializerAttribute");
+
+        // The attributes that make the types they are applied to used without referencing them in the code, and the attributes
+        // deriving from them (e.g. [ExportCodeFixProvider] derives from [Export])
+        private static HashSet<ITypeSymbol> CreateUsedImplicitlyAttributes(Compilation compilation)
+        {
+            var result = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+
+            // The members of the type are accessed using reflection
+            result.AddIfNotNull(compilation.GetCachedBestTypeByMetadataName("System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembersAttribute"));
+
+            // The type is discovered and instantiated by the compiler or by MEF
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzerAttribute"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("Microsoft.CodeAnalysis.GeneratorAttribute"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.Composition.ExportAttribute"));
+            result.AddIfNotNull(compilation.GetCachedTypeByMetadataName("System.ComponentModel.Composition.ExportAttribute"));
+            return result;
+        }
+
+        private bool IsPotentialUnusedType(INamedTypeSymbol symbol, CancellationToken cancellationToken)
+        {
+            // Only analyze types not visible outside of assembly
+            if (symbol.IsVisibleOutsideOfAssembly())
+                return false;
+
+            // Exclude compiler-generated types (e.g., extension types, anonymous types)
+            if (!symbol.CanBeReferencedByName)
+                return false;
+
+            if (symbol.IsImplicitlyDeclared)
+                return false;
+
+            // Exclude unit test classes
+            if (symbol.IsUnitTestClass())
+                return false;
+
+            // Exclude top-level statements
+            if (symbol.IsTopLevelStatement(cancellationToken))
+                return false;
+
+            // Exclude types with an attribute indicating that they are used without being referenced in the code
+            if (HasUsedImplicitlyAttribute(symbol))
+                return false;
+
+            return true;
+        }
+
+        private bool HasUsedImplicitlyAttribute(INamedTypeSymbol symbol)
+        {
+            foreach (var attribute in symbol.GetAttributes())
+            {
+                for (var attributeClass = attribute.AttributeClass; attributeClass is not null; attributeClass = attributeClass.BaseType)
+                {
+                    if (_usedImplicitlyAttributes.Contains(attributeClass))
+                        return true;
+
+                    // JetBrains.Annotations is usually included as source, so its types are identified by their names.
+                    // [MeansImplicitUse] indicates that the symbols the attribute is applied to are used (e.g. a plugin attribute).
+                    if (IsJetBrainsAnnotationsAttribute(attributeClass, "UsedImplicitlyAttribute"))
+                        return true;
+
+                    foreach (var attributeClassAttribute in attributeClass.GetAttributes())
+                    {
+                        if (IsJetBrainsAnnotationsAttribute(attributeClassAttribute.AttributeClass, "MeansImplicitUseAttribute"))
+                            return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsJetBrainsAnnotationsAttribute(INamedTypeSymbol? symbol, string name)
+        {
+            return symbol is not null
+                && symbol.Name == name
+                && symbol.ContainingType is null
+                && symbol.ContainingNamespace.MatchesNamespace(JetBrainsAnnotationsNamespace);
+        }
 
         public void AnalyzeNamedTypeSymbol(SymbolAnalysisContext context)
         {
             var symbol = (INamedTypeSymbol)context.Symbol;
-            if (IsPotentialUnusedType(symbol, _dynamicallyAccessedMembersAttribute, context.CancellationToken))
+            if (IsPotentialUnusedType(symbol, context.CancellationToken))
             {
                 lock (_potentialUnusedTypes)
                 {
