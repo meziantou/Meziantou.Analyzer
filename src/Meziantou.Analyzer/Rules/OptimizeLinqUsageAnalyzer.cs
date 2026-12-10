@@ -654,7 +654,8 @@ public sealed class OptimizeLinqUsageAnalyzer : DiagnosticAnalyzer
                         else
                         {
                             // expr.Count() == 1
-                            if (!HasTake(operation))
+                            // 'Take(int.MaxValue + 1)' would overflow
+                            if (value != int.MaxValue && !HasTake(operation))
                             {
                                 message = string.Create(CultureInfo.InvariantCulture, $"Replace 'Count() == {value}' with 'Take({value + 1}).Count() == {value}'");
                                 properties = CreateProperties(OptimizeLinqUsageData.UseTakeAndCount)
@@ -680,7 +681,8 @@ public sealed class OptimizeLinqUsageAnalyzer : DiagnosticAnalyzer
                         else
                         {
                             // expr.Count() != 1
-                            if (!HasTake(operation))
+                            // 'Take(int.MaxValue + 1)' would overflow
+                            if (value != int.MaxValue && !HasTake(operation))
                             {
                                 message = string.Create(CultureInfo.InvariantCulture, $"Replace 'Count() != {value}' with 'Take({value + 1}).Count() != {value}'");
                                 properties = CreateProperties(OptimizeLinqUsageData.UseTakeAndCount)

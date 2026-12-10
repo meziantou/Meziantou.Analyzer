@@ -541,6 +541,7 @@ public sealed class OptimizeLinqUsageAnalyzerTests
     [InlineData("enumerable.Count() <= -2")]
     [InlineData("enumerable.Count() == -1")]
     [InlineData("-1 == enumerable.Count()")]
+    [InlineData("enumerable.Count() < int.MinValue")]
     public Task Count_AlwaysFalse(string text)
     {
         var test = new CodeFixTest();
@@ -578,6 +579,7 @@ public sealed class OptimizeLinqUsageAnalyzerTests
     [InlineData("enumerable.Count() > -1")]
     [InlineData("enumerable.Count() >= 0")]
     [InlineData("-10 <= enumerable.Count()")]
+    [InlineData("enumerable.Count() >= int.MinValue")]
     public Task Count_AlwaysTrue(string text)
     {
         var test = new CodeFixTest();
@@ -761,6 +763,29 @@ public sealed class OptimizeLinqUsageAnalyzerTests
                 }
             }
 
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("enumerable.Count() == int.MaxValue")]
+    [InlineData("enumerable.Count() != int.MaxValue")]
+    [InlineData("int.MaxValue == enumerable.Count()")]
+    [InlineData("enumerable.Count() != 2147483647")]
+    public Task Count_IntMaxValue_ShouldNotSuggestTake(string text)
+    {
+        var test = new CodeFixTest();
+        test.TestCode = $$"""
+            using System.Linq;
+            class Test
+            {
+                public Test()
+                {
+                    var enumerable = Enumerable.Empty<int>();
+                    _ = {{text}};
+                }
+            }
             """;
 
         return test.RunAsync();
