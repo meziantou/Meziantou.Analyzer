@@ -163,6 +163,36 @@ public sealed class DoNotUseZeroToInitializeAnEnumValueTests
     }
 
     [Fact]
+    public Task Assignation_CodeFix_KeywordMemberName()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            enum MyEnum { @default = 0, B = 1 }
+
+            class Test
+            {
+                void A()
+                {
+                    MyEnum a = {|MA0099:0|};
+                }
+            }
+            """;
+        test.FixedCode = """
+            enum MyEnum { @default = 0, B = 1 }
+
+            class Test
+            {
+                void A()
+                {
+                    MyEnum a = MyEnum.@default;
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task Assignation_CodeFix_NoNamedZero()
     {
         var test = CreateTest();
