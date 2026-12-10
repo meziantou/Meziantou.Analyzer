@@ -50,6 +50,21 @@ public sealed class FileNameMustMatchTypeNameAnalyzerTests
         return test.RunAsync();
     }
 
+    [Theory]
+    [InlineData("/Bar.cs")]
+    [InlineData("\\Bar.cs")]
+    public Task MatchFileName_FileAtRoot(string path)
+    {
+        var test = CreateTest();
+        test.TestState.Sources.Add((path, """
+            class Bar
+            {
+            }
+            """));
+
+        return test.RunAsync();
+    }
+
     [Fact]
     public Task DoesMatchFileName()
     {

@@ -158,7 +158,7 @@ public sealed class FileNameMustMatchTypeNameAnalyzer : DiagnosticAnalyzer
     private static ReadOnlySpan<char> RemoveDirectory(ReadOnlySpan<char> filePath)
     {
         var fileNameIndex = filePath.LastIndexOfAny('/', '\\');
-        if (fileNameIndex > 0)
+        if (fileNameIndex >= 0)
             return filePath[(fileNameIndex + 1)..];
 
         return filePath;
