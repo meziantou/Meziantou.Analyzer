@@ -83,17 +83,10 @@ public sealed class SimplifyCallerArgumentExpressionFixer : CodeFixProvider
         var editor = await DocumentEditor.CreateAsync(document, cancellationToken).ConfigureAwait(false);
         foreach (var (argument, parameterName) in argumentsToName)
         {
-            editor.ReplaceNode(argument, argument.WithNameColon(SyntaxFactory.NameColon(SyntaxFactory.IdentifierName(CreateIdentifier(parameterName)))));
+            editor.ReplaceNode(argument, argument.WithNameColon(SyntaxFactory.NameColon(IdentifierHelper.CreateIdentifierName(parameterName))));
         }
 
         editor.RemoveNode(argumentToRemove, SyntaxRemoveOptions.KeepNoTrivia);
         return editor.GetChangedDocument();
-    }
-
-    private static SyntaxToken CreateIdentifier(string parameterName)
-    {
-        return SyntaxFacts.GetKeywordKind(parameterName) is SyntaxKind.None
-            ? SyntaxFactory.Identifier(parameterName)
-            : SyntaxFactory.VerbatimIdentifier(leading: default, text: parameterName, valueText: parameterName, trailing: default);
     }
 }

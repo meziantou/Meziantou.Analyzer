@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using Microsoft.CodeAnalysis.CSharp;
 
 namespace Meziantou.Analyzer.Internals;
 
@@ -63,16 +62,14 @@ internal sealed class AvailableValueFinder(Func<ITypeSymbol, bool> isSearchedTyp
 
         static string ComputeFullPath(ISymbol root, IEnumerable<ISymbol> symbols)
         {
-            var prefix = EscapeName(root.Name);
-            var suffix = string.Join('.', symbols.Select(symbol => EscapeName(symbol.Name)));
+            // The paths are parsed as expressions by the code fixers, so the names that are keywords must be escaped, such as "@event"
+            var prefix = IdentifierHelper.EscapeIdentifier(root.Name);
+            var suffix = string.Join('.', symbols.Select(symbol => IdentifierHelper.EscapeIdentifier(symbol.Name)));
             if (string.IsNullOrEmpty(suffix))
                 return prefix;
 
             return prefix + "." + suffix;
         }
-
-        // The paths are parsed as expressions by the code fixers, so the names that are keywords must be escaped, such as "@event"
-        static string EscapeName(string name) => SyntaxFacts.GetKeywordKind(name) is SyntaxKind.None ? name : "@" + name;
 
         static bool IsSymbolAccessibleFromOperation(ISymbol symbol, IOperation operation)
         {

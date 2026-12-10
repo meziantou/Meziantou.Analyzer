@@ -169,7 +169,7 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsAnalyzer : Di
             foreach (var member in enumType.GetMembers())
             {
                 if (member is IFieldSymbol { HasConstantValue: true } field && Equals(field.ConstantValue, value))
-                    return enumTypeName + "." + (SyntaxFacts.GetKeywordKind(field.Name) is SyntaxKind.None ? field.Name : "@" + field.Name);
+                    return enumTypeName + "." + IdentifierHelper.EscapeIdentifier(field.Name);
             }
 
             return GetLiteralExpression(value) switch
