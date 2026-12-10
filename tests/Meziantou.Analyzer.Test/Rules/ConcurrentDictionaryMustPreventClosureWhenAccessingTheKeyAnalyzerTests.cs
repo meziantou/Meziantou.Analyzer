@@ -493,6 +493,54 @@ public sealed class ConcurrentDictionaryMustPreventClosureWhenAccessingTheKeyAna
     }
 
     [Fact]
+    public Task GetOrAdd_LambdaParameterIsKeyword_CodeFix()
+    {
+        var test = new CodeFixTest();
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        test.TestCode = """
+            using System.Collections.Concurrent;
+
+            var key = 1;
+            var a = new ConcurrentDictionary<int, int>();
+            a.GetOrAdd(key, {|MA0105:@object => key|});
+            """;
+        test.FixedCode = """
+            using System.Collections.Concurrent;
+
+            var key = 1;
+            var a = new ConcurrentDictionary<int, int>();
+            a.GetOrAdd(key, @object => @object);
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task GetOrAdd_Closure_CapturedVariableIsKeyword_CodeFix()
+    {
+        var test = new CodeFixTest();
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        test.TestCode = """
+            using System.Collections.Concurrent;
+
+            var key = 1;
+            var @class = 1;
+            var a = new ConcurrentDictionary<int, int>();
+            a.GetOrAdd(key, {|MA0106:_ => @class|});
+            """;
+        test.FixedCode = """
+            using System.Collections.Concurrent;
+
+            var key = 1;
+            var @class = 1;
+            var a = new ConcurrentDictionary<int, int>();
+            a.GetOrAdd(key, (_, arg) => arg, @class);
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task GetOrAdd_CapturedVariableIsWritten_IsValid()
     {
         var test = new CodeFixTest();
