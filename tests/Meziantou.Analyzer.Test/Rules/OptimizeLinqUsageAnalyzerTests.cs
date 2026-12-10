@@ -2764,6 +2764,28 @@ public sealed class OptimizeLinqUsageAnalyzerTests
     }
 
     [Fact]
+    public Task CombineWhereWithAny_LambdaParameterIsKeyword()
+    {
+        var test = new CodeFixTest();
+        test.TestCode = """
+            using System.Linq;
+            class Test
+            {
+                bool M(int[] items) => {|MA0029:items.Where(@object => @object > 0).Any(y => y < 10)|};
+            }
+            """;
+        test.FixedCode = """
+            using System.Linq;
+            class Test
+            {
+                bool M(int[] items) => items.Any(@object => @object > 0 && @object < 10);
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task CombineWhereWithAny_MethodGroupWithLambda_UsesLambdaParameterName()
     {
         var test = new CodeFixTest();

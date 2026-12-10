@@ -925,10 +925,18 @@ public sealed class OptimizeLinqUsageFixer : CodeFixProvider
             var symbol = semanticModel.GetSymbolInfo(node).Symbol;
             if (symbol is not null && symbol.IsEqualTo(parameterSymbol))
             {
-                return IdentifierName(newParameterName).WithTriviaFrom(node);
+                return IdentifierName(CreateIdentifier(newParameterName)).WithTriviaFrom(node);
             }
 
             return base.VisitIdentifierName(node);
+        }
+
+        // The name of a symbol does not contain the '@' of a verbatim identifier such as '@object'
+        private static SyntaxToken CreateIdentifier(string name)
+        {
+            return SyntaxFacts.GetKeywordKind(name) is SyntaxKind.None
+                ? Identifier(name)
+                : VerbatimIdentifier(leading: default, text: name, valueText: name, trailing: default);
         }
     }
 }
