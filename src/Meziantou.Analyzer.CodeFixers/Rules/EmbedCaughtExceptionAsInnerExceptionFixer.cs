@@ -23,7 +23,7 @@ public sealed class EmbedCaughtExceptionAsInnerExceptionFixer : CodeFixProvider
             return;
 
         var catchClause = nodeToFix.FirstAncestorOrSelf<CatchClauseSyntax>();
-        if (catchClause?.Declaration?.Identifier.ValueText is not { Length: > 0 } exceptionIdentifier)
+        if (catchClause?.Declaration?.Identifier is not { ValueText.Length: > 0 } exceptionIdentifier)
             return;
 
         var catchVariableSymbol = semanticModel.GetDeclaredSymbol(catchClause.Declaration, context.CancellationToken) as ILocalSymbol;
@@ -47,7 +47,7 @@ public sealed class EmbedCaughtExceptionAsInnerExceptionFixer : CodeFixProvider
             context.Diagnostics);
     }
 
-    private static async Task<Document> AddInnerException(Document document, BaseObjectCreationExpressionSyntax objectCreationExpression, string exceptionIdentifier, int insertionIndex, string parameterName, CancellationToken cancellationToken)
+    private static async Task<Document> AddInnerException(Document document, BaseObjectCreationExpressionSyntax objectCreationExpression, SyntaxToken exceptionIdentifier, int insertionIndex, string parameterName, CancellationToken cancellationToken)
     {
         if (objectCreationExpression.ArgumentList is null)
             return document;
@@ -55,7 +55,8 @@ public sealed class EmbedCaughtExceptionAsInnerExceptionFixer : CodeFixProvider
         var editor = await DocumentEditor.CreateAsync(document, cancellationToken).ConfigureAwait(false);
         var generator = editor.Generator;
 
-        var exceptionArgumentExpression = SyntaxFactory.IdentifierName(exceptionIdentifier);
+        // Reuse the token of the declaration to keep the '@' of a verbatim identifier such as '@event'
+        var exceptionArgumentExpression = SyntaxFactory.IdentifierName(exceptionIdentifier.WithoutTrivia());
         var currentArguments = objectCreationExpression.ArgumentList.Arguments;
 
         // A positional argument cannot follow named arguments that are not in their position (CS8323), so use a named argument when the call already uses named arguments

@@ -256,4 +256,42 @@ public sealed class EmbedCaughtExceptionAsInnerExceptionAnalyzerTests
 
         return test.RunAsync();
     }
+
+    [Fact]
+    public Task InCaughtExceptionWithoutInnerException_VerbatimIdentifier_CodeFix()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class Test
+            {
+                public void A()
+                {
+                    try
+                    {
+                    }
+                    catch (System.Exception @event)
+                    {
+                        throw [|new System.InvalidOperationException("m")|];
+                    }
+                }
+            }
+            """;
+        test.FixedCode = """
+            class Test
+            {
+                public void A()
+                {
+                    try
+                    {
+                    }
+                    catch (System.Exception @event)
+                    {
+                        throw new System.InvalidOperationException("m", @event);
+                    }
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
 }
