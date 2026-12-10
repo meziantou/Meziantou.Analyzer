@@ -5,7 +5,7 @@ internal static class AnnotationAttributes
 {
     public static bool IsCultureSensitiveAttributeSymbol(ITypeSymbol? symbol)
     {
-        // Meziantou.Analyzer.Annotations.CultureInsensitiveTypeAttribute        
+        // Meziantou.Analyzer.Annotations.CultureInsensitiveTypeAttribute
         return symbol is INamedTypeSymbol
         {
             Name: "CultureInsensitiveTypeAttribute",
@@ -49,7 +49,7 @@ internal static class AnnotationAttributes
 
     public static bool IsRequireNamedArgumentAttributeSymbol(ITypeSymbol? symbol)
     {
-        // Meziantou.Analyzer.Annotations.RequireNamedArgumentAttribute        
+        // Meziantou.Analyzer.Annotations.RequireNamedArgumentAttribute
         return symbol is INamedTypeSymbol
         {
             Name: "RequireNamedArgumentAttribute",
@@ -71,7 +71,7 @@ internal static class AnnotationAttributes
 
     public static bool IsExcludeFromBlockingCallAnalysisAttributeSymbol(ITypeSymbol? symbol)
     {
-        // Meziantou.Analyzer.Annotations.ExcludeFromBlockingCallAnalysisAttribute        
+        // Meziantou.Analyzer.Annotations.ExcludeFromBlockingCallAnalysisAttribute
         return symbol is INamedTypeSymbol
         {
             Name: "ExcludeFromBlockingCallAnalysisAttribute",

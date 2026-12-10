@@ -154,7 +154,7 @@ public sealed class UseRegexSourceGeneratorFixer : CodeFixProvider
                 .SelectMany(r => r.Locations)
                 .Where(loc => loc.Location.IsInSource && loc.Document.Id == document.Id)
                 .ToList();
-                
+
             // Check if any reference is outside the declarator (not just the field declaration itself)
             var hasExternalReferences = false;
             if (fieldOrVariableToRemove is not null)
@@ -169,39 +169,39 @@ public sealed class UseRegexSourceGeneratorFixer : CodeFixProvider
                     }
                 }
             }
-            
+
             // Only rename if there are actual references outside the declaration
             if (hasExternalReferences)
             {
                 var renamedSolution = await Renamer.RenameSymbolAsync(solution, fieldOrVariableSymbol, new SymbolRenameOptions(), methodName, cancellationToken).ConfigureAwait(false);
                 document = renamedSolution.GetDocument(document.Id)!;
-                
+
                 // Refresh our context after renaming
                 root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
                 semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
                 if (root is null || semanticModel is null)
                     return document;
-                    
+
                 nodeToFix = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: false);
                 if (nodeToFix is null)
                     return document;
-                    
+
                 if (!isTopLevelStatement)
                 {
                     typeDeclaration = nodeToFix.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault();
                     if (typeDeclaration is null)
                         return document;
                 }
-                    
+
                 operation = semanticModel.GetOperation(nodeToFix, cancellationToken);
                 if (operation is null)
                     return document;
-                    
+
                 // Re-get the field/variable after renaming
                 (fieldOrVariableToRemove, fieldOrVariableSymbol) = GetFieldOrVariableToRemove(operation, cancellationToken);
             }
         }
-        
+
         // Add an annotation to track the field/variable through transformations
         var fieldOrVariableAnnotation = new SyntaxAnnotation();
         if (shouldRemoveFieldOrVariable && fieldOrVariableToRemove is not null)
@@ -365,13 +365,13 @@ public sealed class UseRegexSourceGeneratorFixer : CodeFixProvider
 
         newTypeDeclaration = newTypeDeclaration.AddMembers((MemberDeclarationSyntax)newMember);
         root = root.ReplaceNode(typeDeclaration, newTypeDeclaration);
-        
+
         // Remove the field or variable declaration if we're using partial property
         if (shouldRemoveFieldOrVariable)
         {
             // Find the field/variable using the annotation
             var fieldOrVariableInUpdatedRoot = root.GetAnnotatedNodes(fieldOrVariableAnnotation).FirstOrDefault();
-                
+
             if (fieldOrVariableInUpdatedRoot is not null)
             {
                 var newRoot = RemoveFieldOrVariable(root, fieldOrVariableInUpdatedRoot);
@@ -381,7 +381,7 @@ public sealed class UseRegexSourceGeneratorFixer : CodeFixProvider
                 }
             }
         }
-        
+
         return document.WithSyntaxRoot(root);
     }
 
@@ -634,7 +634,7 @@ public sealed class UseRegexSourceGeneratorFixer : CodeFixProvider
         // Only remove fields/variables if they're initialized with new Regex(), not static method calls
         // Check the operation kind
         var isObjectCreation = operation is IObjectCreationOperation;
-        
+
         // Walk up the operation tree to find if we're in a field or variable initializer
         foreach (var ancestor in operation.Ancestors())
         {
@@ -644,7 +644,7 @@ public sealed class UseRegexSourceGeneratorFixer : CodeFixProvider
                 // Only return the field if it's initialized with new Regex()
                 if (!isObjectCreation)
                     return (null, null);
-                    
+
                 var field = fieldInitializer.InitializedFields.FirstOrDefault();
                 if (field is not null)
                 {
@@ -682,7 +682,7 @@ public sealed class UseRegexSourceGeneratorFixer : CodeFixProvider
                 // Only return the variable if it's initialized with new Regex()
                 if (!isObjectCreation)
                     return (null, null);
-                    
+
                 var variable = variableDeclaratorOp.Symbol;
                 var variableSyntax = variable.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellationToken);
                 if (variableSyntax is VariableDeclaratorSyntax varDeclarator)
