@@ -2426,4 +2426,238 @@ public sealed class UseAnOverloadThatHasCancellationTokenAnalyzerTests
 
         return test.RunAsync();
     }
+
+    [Theory]
+    [InlineData("class")]
+    [InlineData("struct")]
+    public Task AvailableTokens_ExplicitInterfaceImplementation_IsNotSuggested(string kind)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            using System.Threading;
+            interface IHasToken
+            {
+                CancellationToken Token { get; }
+            }
+
+            {{kind}} Sample : IHasToken
+            {
+                CancellationToken IHasToken.Token => default;
+            }
+
+            class Test
+            {
+                public void A(Sample sample)
+                {
+                    {|MA0032:MethodWithCancellationToken()|};
+                }
+
+                public void MethodWithCancellationToken() => throw null;
+                public void MethodWithCancellationToken(CancellationToken cancellationToken) => throw null;
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task AvailableTokens_DefaultInterfaceMemberOfAClass_IsNotSuggested()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            using System.Threading;
+            interface IHasToken
+            {
+                CancellationToken Token => default;
+            }
+
+            class Sample : IHasToken
+            {
+            }
+
+            class Test
+            {
+                public void A(Sample sample)
+                {
+                    {|MA0032:MethodWithCancellationToken()|};
+                }
+
+                public void MethodWithCancellationToken() => throw null;
+                public void MethodWithCancellationToken(CancellationToken cancellationToken) => throw null;
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task AvailableTokens_ImplicitInterfaceImplementation_IsSuggestedOnce()
+    {
+        var test = CreateArgumentFixTest();
+        test.TestCode = """
+            using System.Threading;
+            interface IHasToken
+            {
+                CancellationToken Token { get; }
+            }
+
+            class Sample : IHasToken
+            {
+                public CancellationToken Token => default;
+            }
+
+            class Test
+            {
+                public void A(Sample sample)
+                {
+                    {|#0:MethodWithCancellationToken()|};
+                }
+
+                public void MethodWithCancellationToken() => throw null;
+                public void MethodWithCancellationToken(CancellationToken cancellationToken) => throw null;
+            }
+            """;
+        test.ExpectedDiagnostics.Add(new DiagnosticResult("MA0040", DiagnosticSeverity.Info).WithLocation(0).WithMessage("Use an overload with a CancellationToken, available tokens: sample.Token"));
+        test.FixedCode = """
+            using System.Threading;
+            interface IHasToken
+            {
+                CancellationToken Token { get; }
+            }
+
+            class Sample : IHasToken
+            {
+                public CancellationToken Token => default;
+            }
+
+            class Test
+            {
+                public void A(Sample sample)
+                {
+                    MethodWithCancellationToken(sample.Token);
+                }
+
+                public void MethodWithCancellationToken() => throw null;
+                public void MethodWithCancellationToken(CancellationToken cancellationToken) => throw null;
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("IHasToken value")]
+    [InlineData("IDerived value")]
+    public Task AvailableTokens_MemberOfAnInterface_IsSuggested(string parameter)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            using System.Threading;
+            interface IHasToken
+            {
+                CancellationToken Token { get; }
+            }
+
+            interface IDerived : IHasToken
+            {
+            }
+
+            class Test
+            {
+                public void A({{parameter}})
+                {
+                    {|#0:MethodWithCancellationToken()|};
+                }
+
+                public void MethodWithCancellationToken() => throw null;
+                public void MethodWithCancellationToken(CancellationToken cancellationToken) => throw null;
+            }
+            """;
+        test.ExpectedDiagnostics.Add(new DiagnosticResult("MA0040", DiagnosticSeverity.Info).WithLocation(0).WithMessage("Use an overload with a CancellationToken, available tokens: value.Token"));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task AvailableTokens_KeywordNames_AreEscaped()
+    {
+        var test = CreateArgumentFixTest();
+        test.TestCode = """
+            using System.Threading;
+            class Sample
+            {
+                public CancellationToken @default => default;
+            }
+
+            class Test
+            {
+                public void A(Sample @lock)
+                {
+                    {|#0:MethodWithCancellationToken()|};
+                }
+
+                public void MethodWithCancellationToken() => throw null;
+                public void MethodWithCancellationToken(CancellationToken cancellationToken) => throw null;
+            }
+            """;
+        test.ExpectedDiagnostics.Add(new DiagnosticResult("MA0040", DiagnosticSeverity.Info).WithLocation(0).WithMessage("Use an overload with a CancellationToken, available tokens: @lock.@default"));
+        test.FixedCode = """
+            using System.Threading;
+            class Sample
+            {
+                public CancellationToken @default => default;
+            }
+
+            class Test
+            {
+                public void A(Sample @lock)
+                {
+                    MethodWithCancellationToken(@lock.@default);
+                }
+
+                public void MethodWithCancellationToken() => throw null;
+                public void MethodWithCancellationToken(CancellationToken cancellationToken) => throw null;
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task AwaitForEach_KeywordName_IsEscaped()
+    {
+        var test = CreateAwaitForEachFixTest();
+        test.TestCode = """
+            using System.Collections.Generic;
+            using System.Threading;
+            using System.Threading.Tasks;
+
+            class Test
+            {
+                public async Task A(IAsyncEnumerable<int> enumerable, CancellationToken @event)
+                {
+                    await foreach (var item in {|MA0079:enumerable|})
+                    {
+                    }
+                }
+            }
+            """;
+        test.FixedCode = """
+            using System.Collections.Generic;
+            using System.Threading;
+            using System.Threading.Tasks;
+
+            class Test
+            {
+                public async Task A(IAsyncEnumerable<int> enumerable, CancellationToken @event)
+                {
+                    await foreach (var item in enumerable.WithCancellation(@event))
+                    {
+                    }
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
 }

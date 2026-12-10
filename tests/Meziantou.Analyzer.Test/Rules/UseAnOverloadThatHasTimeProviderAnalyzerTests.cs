@@ -775,4 +775,62 @@ public sealed class UseAnOverloadThatHasTimeProviderAnalyzerTests
 
         return test.RunAsync();
     }
+
+    [Fact]
+    public Task NotAvailable_ExplicitInterfaceImplementation()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            interface IHasTimeProvider
+            {
+                System.TimeProvider TimeProvider { get; }
+            }
+
+            class Sample : IHasTimeProvider
+            {
+                System.TimeProvider IHasTimeProvider.TimeProvider => null;
+            }
+
+            class Test
+            {
+                void A(Sample sample)
+                {
+                    {|MA0167:System.Threading.Tasks.Task.Delay(System.TimeSpan.Zero)|};
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task WhenAvailable_KeywordNames_AreEscaped()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class Test
+            {
+                void A(Sample @class)
+                {
+                    {|#0:System.Threading.Tasks.Task.Delay(System.TimeSpan.Zero)|};
+                }
+
+                class Sample { public System.TimeProvider @default { get; } }
+            }
+            """;
+        test.FixedCode = """
+            class Test
+            {
+                void A(Sample @class)
+                {
+                    System.Threading.Tasks.Task.Delay(System.TimeSpan.Zero, @class.@default);
+                }
+
+                class Sample { public System.TimeProvider @default { get; } }
+            }
+            """;
+        test.ExpectedDiagnostics.Add(new DiagnosticResult("MA0166", DiagnosticSeverity.Info).WithLocation(0).WithMessage("Use an overload with a TimeProvider, available time providers: @class.@default"));
+
+        return test.RunAsync();
+    }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Meziantou.Analyzer.Internals;
 
@@ -32,7 +33,7 @@ internal sealed class AvailableValueFinder(Func<ITypeSymbol, bool> isSearchedTyp
                 if (!AreAllSymbolsAccessibleFromOperation(member, operation))
                     continue;
 
-                paths.Add(ComputeFullPath(symbol.Name, member));
+                paths.Add(ComputeFullPath(symbol, member));
             }
         }
 
@@ -60,14 +61,18 @@ internal sealed class AvailableValueFinder(Func<ITypeSymbol, bool> isSearchedTyp
             return true;
         }
 
-        static string ComputeFullPath(string prefix, IEnumerable<ISymbol> symbols)
+        static string ComputeFullPath(ISymbol root, IEnumerable<ISymbol> symbols)
         {
-            var suffix = string.Join('.', symbols.Select(symbol => symbol.Name));
+            var prefix = EscapeName(root.Name);
+            var suffix = string.Join('.', symbols.Select(symbol => EscapeName(symbol.Name)));
             if (string.IsNullOrEmpty(suffix))
                 return prefix;
 
             return prefix + "." + suffix;
         }
+
+        // The paths are parsed as expressions by the code fixers, so the names that are keywords must be escaped, such as "@event"
+        static string EscapeName(string name) => SyntaxFacts.GetKeywordKind(name) is SyntaxKind.None ? name : "@" + name;
 
         static bool IsSymbolAccessibleFromOperation(ISymbol symbol, IOperation operation)
         {
@@ -102,11 +107,15 @@ internal sealed class AvailableValueFinder(Func<ITypeSymbol, bool> isSearchedTyp
                 return [[]];
 
             var result = new List<ISymbol[]>();
-            var members = symbol.GetAllMembers(includeInterfaceMembers: true);
+            // The members of the interfaces of a class or a struct cannot be accessed through the type when they are implemented
+            // explicitly or have a default implementation, and the implicit implementations are members of the type, so only the
+            // members of the type and of its base types are searched. The members of an interface include the ones of its base interfaces.
+            var members = symbol.GetAllMembers();
             foreach (var member in members)
             {
-                // The members are accessed through an instance, so static members cannot be used
-                if (member.IsImplicitlyDeclared || member.IsStatic)
+                // The members are accessed through an instance, so static members cannot be used.
+                // The explicit interface implementations cannot be referenced by name.
+                if (member.IsImplicitlyDeclared || member.IsStatic || !member.CanBeReferencedByName)
                     continue;
 
                 ITypeSymbol memberTypeSymbol;
