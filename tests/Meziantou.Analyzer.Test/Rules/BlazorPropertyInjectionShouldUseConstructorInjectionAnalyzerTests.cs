@@ -261,6 +261,79 @@ public sealed class BlazorPropertyInjectionShouldUseConstructorInjectionAnalyzer
     }
 
     [Fact]
+    public Task InjectProperty_ParameterNameIsKeyword_EscapesParameterName()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            using Microsoft.AspNetCore.Components;
+
+            class MyComponent : ComponentBase
+            {
+                [Inject]
+                protected NavigationManager {|MA0187:Event|} { get; set; } = default!;
+
+                [Inject]
+                protected NavigationManager {|MA0187:Lock|} { get; set; } = default!;
+
+                private void HandleClick()
+                {
+                    Event.NavigateTo("/counter");
+                    Lock.NavigateTo("/counter");
+                }
+            }
+            """;
+        test.FixedCode = """
+            using Microsoft.AspNetCore.Components;
+
+            class MyComponent(NavigationManager @event, NavigationManager @lock) : ComponentBase
+            {
+
+                private void HandleClick()
+                {
+                    @event.NavigateTo("/counter");
+                    @lock.NavigateTo("/counter");
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InjectProperty_ParameterNameIsContextualKeyword_DoesNotEscapeParameterName()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            using Microsoft.AspNetCore.Components;
+
+            class MyComponent : ComponentBase
+            {
+                [Inject]
+                protected NavigationManager {|MA0187:Value|} { get; set; } = default!;
+
+                private void HandleClick()
+                {
+                    Value.NavigateTo("/counter");
+                }
+            }
+            """;
+        test.FixedCode = """
+            using Microsoft.AspNetCore.Components;
+
+            class MyComponent(NavigationManager value) : ComponentBase
+            {
+
+                private void HandleClick()
+                {
+                    value.NavigateTo("/counter");
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task ExplicitConstructor_NoCodeFix()
     {
         const string Source = """
