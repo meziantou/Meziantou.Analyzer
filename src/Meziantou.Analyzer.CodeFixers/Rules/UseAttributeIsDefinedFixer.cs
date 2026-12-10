@@ -151,7 +151,7 @@ public sealed class UseAttributeIsDefinedFixer : CodeFixProvider
 
         // Check if this is the specific Count<T>(IEnumerable<T>) method
         var enumerableCountMethod = DocumentationCommentId.GetFirstSymbolForDeclarationId(EnumerableCountMethodDocId, semanticModel.Compilation) as IMethodSymbol;
-        if (enumerableCountMethod is null || 
+        if (enumerableCountMethod is null ||
             !SymbolEqualityComparer.Default.Equals(countInvocation.TargetMethod.OriginalDefinition, enumerableCountMethod))
             return null;
 
@@ -179,7 +179,7 @@ public sealed class UseAttributeIsDefinedFixer : CodeFixProvider
         //   length > 0, length >= 1, length != 0, 0 < length, 1 <= length, 0 != length
         // Patterns that mean "no attributes" -> !IsDefined (negate):
         //   length == 0, length <= 0, length < 1, 0 == length, 0 >= length, 1 > length
-        
+
         if (lengthIsOnLeft)
         {
             return operation.OperatorKind switch
