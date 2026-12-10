@@ -81,11 +81,19 @@ public sealed class DoNotUseZeroToInitializeAnEnumValueFixer : CodeFixProvider
         var memberAccess = MemberAccessExpression(
             Microsoft.CodeAnalysis.CSharp.SyntaxKind.SimpleMemberAccessExpression,
             (NameSyntax)ParseName(fieldSymbol.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat).Replace("global::", "", StringComparison.Ordinal)),
-            IdentifierName(fieldSymbol.Name))
+            IdentifierName(CreateIdentifier(fieldSymbol.Name)))
             .WithAdditionalAnnotations(Simplifier.Annotation);
 
         editor.ReplaceNode(expressionToFix, memberAccess);
         return editor.GetChangedDocument();
+    }
+
+    private static SyntaxToken CreateIdentifier(string name)
+    {
+        // ISymbol.Name does not contain the '@' of a verbatim identifier such as '@default'
+        return SyntaxFacts.GetKeywordKind(name) is Microsoft.CodeAnalysis.CSharp.SyntaxKind.None
+            ? Identifier(name)
+            : VerbatimIdentifier(leading: default, text: name, valueText: name, trailing: default);
     }
 
     private static async Task<Document> UseEnumCast(Document document, ExpressionSyntax expressionToFix, INamedTypeSymbol enumType, CancellationToken cancellationToken)
