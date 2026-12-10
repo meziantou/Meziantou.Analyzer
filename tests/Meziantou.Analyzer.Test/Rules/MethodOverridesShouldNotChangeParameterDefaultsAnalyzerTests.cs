@@ -506,6 +506,128 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsAnalyzerTests
     }
 
     [Fact]
+    public Task Override_BaseDefaultValueBindsInOverride_KeepsSourceText()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            static class Consts
+            {
+                public const int Max = 10;
+            }
+
+            enum Mode { A, B }
+
+            class Base
+            {
+                public virtual void M(int x = Consts.Max, Mode y = Mode.B) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(int {|MA0061:x|} = 0, Mode {|MA0061:y|} = Mode.A) { }
+            }
+            """;
+        test.FixedCode = """
+            static class Consts
+            {
+                public const int Max = 10;
+            }
+
+            enum Mode { A, B }
+
+            class Base
+            {
+                public virtual void M(int x = Consts.Max, Mode y = Mode.B) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(int x = Consts.Max, Mode y = Mode.B) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InterfaceImplementation_BaseDefaultValueBindsInImplementation_KeepsSourceText()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            static class Consts
+            {
+                public const int Max = 10;
+            }
+
+            interface I
+            {
+                void M(int x = Consts.Max);
+            }
+
+            class C : I
+            {
+                public void M(int {|MA0061:x|} = 0) { }
+            }
+            """;
+        test.FixedCode = """
+            static class Consts
+            {
+                public const int Max = 10;
+            }
+
+            interface I
+            {
+                void M(int x = Consts.Max);
+            }
+
+            class C : I
+            {
+                public void M(int x = Consts.Max) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Override_BaseDefaultValueBindsToAnotherValueInOverride()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class Base
+            {
+                public const int Max = 10;
+
+                public virtual void M(int x = Max) { }
+            }
+
+            class Derived : Base
+            {
+                private new const int Max = 20;
+
+                public override void M(int {|MA0061:x|} = 0) { }
+            }
+            """;
+        test.FixedCode = """
+            class Base
+            {
+                public const int Max = 10;
+
+                public virtual void M(int x = Max) { }
+            }
+
+            class Derived : Base
+            {
+                private new const int Max = 20;
+
+                public override void M(int x = 10) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public async Task Override_BaseParameterFromReferencedAssembly_ConstantDefaultValues()
     {
         var test = CreateTest();

@@ -33,8 +33,19 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsFixer : CodeF
         }
         else
         {
+            var properties = context.Diagnostics[0].Properties;
+
             // The value is null when the analyzer cannot create an expression for the default value of the parameter
-            if (!context.Diagnostics[0].Properties.TryGetValue(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueKey, out var value) || value is null)
+            properties.TryGetValue(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueKey, out var value);
+
+            // The source text of the base default value is kept when it binds to the same value in the override
+            if (properties.TryGetValue(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueSourceTextKey, out var sourceText) && sourceText is not null &&
+                await BindsToBaseDefaultValueAsync(context.Document, parameterSyntax, sourceText, context.CancellationToken).ConfigureAwait(false))
+            {
+                value = sourceText;
+            }
+
+            if (value is null)
                 return;
 
             var title = "Use parent's default value";
@@ -44,6 +55,44 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsFixer : CodeF
                 equivalenceKey: title);
             context.RegisterCodeFix(codeAction, context.Diagnostics);
         }
+    }
+
+    private static async Task<bool> BindsToBaseDefaultValueAsync(Document document, ParameterSyntax parameterSyntax, string expression, CancellationToken cancellationToken)
+    {
+        var defaultValue = SyntaxFactory.ParseExpression(expression);
+        if (defaultValue.ContainsDiagnostics)
+            return false;
+
+        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        if (root is null)
+            return false;
+
+        // Bind the expression as the default value of the parameter of the override, in a copy of the document
+        var annotation = new SyntaxAnnotation();
+        var newParameterSyntax = parameterSyntax.WithDefault(SyntaxFactory.EqualsValueClause(defaultValue)).WithAdditionalAnnotations(annotation);
+        var newDocument = document.WithSyntaxRoot(root.ReplaceNode(parameterSyntax, newParameterSyntax));
+        var newRoot = await newDocument.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        var semanticModel = await newDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+        if (newRoot is null || semanticModel is null)
+            return false;
+
+        if (newRoot.GetAnnotatedNodes(annotation).FirstOrDefault() is not ParameterSyntax { Default: { } newDefault } newParameter)
+            return false;
+
+        // A name that is not accessible, or that is ambiguous, in the override
+        if (semanticModel.GetDiagnostics(newDefault.Span, cancellationToken).Any(diagnostic => diagnostic.Severity is DiagnosticSeverity.Error))
+            return false;
+
+        if (semanticModel.GetDeclaredSymbol(newParameter, cancellationToken) is not { HasExplicitDefaultValue: true, ContainingSymbol: IMethodSymbol method } parameter)
+            return false;
+
+        var baseMethod = method.IsOverride ? method.OverriddenMethod : method.GetImplementedInterfaceMember();
+        if (baseMethod is null || parameter.Ordinal >= baseMethod.Parameters.Length)
+            return false;
+
+        // A name that binds to another constant in the override, such as a constant of the derived type
+        var baseParameter = baseMethod.Parameters[parameter.Ordinal];
+        return baseParameter.HasExplicitDefaultValue && Equals(baseParameter.ExplicitDefaultValue, parameter.ExplicitDefaultValue);
     }
 
     private static async Task<Document> RemoveValue(Document document, ParameterSyntax nodeToFix, CancellationToken cancellationToken)

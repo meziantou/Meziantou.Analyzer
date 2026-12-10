@@ -78,21 +78,26 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsAnalyzer : Di
                 }
             }
 
-            return ImmutableDictionary<string, string?>.Empty
-                .Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.HasDefaultValueKey, parameter.HasExplicitDefaultValue ? "true" : "false")
-                .Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueKey, value: parameter.HasExplicitDefaultValue ? GetDefaultValueExpression(parameter, defaultExpressionSyntax) : null);
+            var properties = ImmutableDictionary<string, string?>.Empty
+                .Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.HasDefaultValueKey, parameter.HasExplicitDefaultValue ? "true" : "false");
+            if (!parameter.HasExplicitDefaultValue)
+                return properties.Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueKey, value: null);
+
+            // The source text only binds in the context of the base method, unless it does not reference any symbol.
+            // Otherwise, a constant of a `using static` directive, a `using` alias, a type of the namespace of the base method, or a private constant
+            // may not bind, or may bind to another symbol, in the override. The code fix uses the source text when it binds to the same value
+            // in the override, and the expression created from the constant value otherwise.
+            if (defaultExpressionSyntax is not null && IsContextFreeExpression(defaultExpressionSyntax))
+                return properties.Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueKey, defaultExpressionSyntax.ToString());
+
+            properties = properties.Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueKey, GetDefaultValueExpression(parameter));
+            if (defaultExpressionSyntax is not null)
+            {
+                properties = properties.Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueSourceTextKey, defaultExpressionSyntax.ToString());
+            }
+
+            return properties;
         }
-    }
-
-    private static string? GetDefaultValueExpression(IParameterSymbol parameter, ExpressionSyntax? defaultExpressionSyntax)
-    {
-        // The source text only binds in the context of the base method, unless it does not reference any symbol.
-        // Otherwise, a constant of a `using static` directive, a `using` alias, a type of the namespace of the base method, or a private constant
-        // would not bind, or would bind to another symbol, in the override, so the expression is created from the constant value
-        if (defaultExpressionSyntax is not null && IsContextFreeExpression(defaultExpressionSyntax))
-            return defaultExpressionSyntax.ToString();
-
-        return GetDefaultValueExpression(parameter);
     }
 
     private static bool IsContextFreeExpression(ExpressionSyntax expression)
