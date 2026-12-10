@@ -369,6 +369,143 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsAnalyzerTests
     }
 
     [Fact]
+    public Task Override_BaseDefaultValueUsesUsingStatic()
+    {
+        const string BaseCode = """
+            using static Consts;
+
+            static class Consts
+            {
+                public const int Max = 10;
+            }
+
+            namespace N
+            {
+                class Base
+                {
+                    public virtual void M(int x = Max) { }
+                }
+            }
+            """;
+
+        var test = CreateTest();
+        test.TestState.Sources.Add(("Base.cs", BaseCode));
+        test.TestState.Sources.Add(("Derived.cs", """
+            class Derived : N.Base
+            {
+                public override void M(int {|MA0061:x|} = 0) { }
+            }
+            """));
+        test.FixedState.Sources.Add(("Base.cs", BaseCode));
+        test.FixedState.Sources.Add(("Derived.cs", """
+            class Derived : N.Base
+            {
+                public override void M(int x = 10) { }
+            }
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Override_BaseDefaultValueUsesPrivateConstant()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class Base
+            {
+                private const string Value = "a";
+
+                public virtual void M(string x = Value) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(string {|MA0061:x|} = "b") { }
+            }
+            """;
+        test.FixedCode = """
+            class Base
+            {
+                private const string Value = "a";
+
+                public virtual void M(string x = Value) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(string x = "a") { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Override_BaseDefaultValueUsesEnumOfAnotherNamespace()
+    {
+        const string BaseCode = """
+            namespace N
+            {
+                enum Mode { A, B }
+
+                class Base
+                {
+                    public virtual void M(Mode x = Mode.B, Mode y = Mode.A | Mode.B) { }
+                }
+            }
+            """;
+
+        var test = CreateTest();
+        test.TestState.Sources.Add(("Base.cs", BaseCode));
+        test.TestState.Sources.Add(("Derived.cs", """
+            class Derived : N.Base
+            {
+                public override void M(N.Mode {|MA0061:x|}, N.Mode {|MA0061:y|}) { }
+            }
+            """));
+        test.FixedState.Sources.Add(("Base.cs", BaseCode));
+        test.FixedState.Sources.Add(("Derived.cs", """
+            class Derived : N.Base
+            {
+                public override void M(N.Mode x = N.Mode.B, N.Mode y = N.Mode.B) { }
+            }
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Override_BaseDefaultValueIsLiteralExpression_KeepsSourceText()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class Base
+            {
+                public virtual void M(int x = -(1 << 4), double y = 1e3, string z = "a" + "b", double w = double.MaxValue) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(int {|MA0061:x|}, double {|MA0061:y|}, string {|MA0061:z|}, double {|MA0061:w|}) { }
+            }
+            """;
+        test.FixedCode = """
+            class Base
+            {
+                public virtual void M(int x = -(1 << 4), double y = 1e3, string z = "a" + "b", double w = double.MaxValue) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(int x = -(1 << 4), double y = 1e3, string z = "a" + "b", double w = double.MaxValue) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public async Task Override_BaseParameterFromReferencedAssembly_ConstantDefaultValues()
     {
         var test = CreateTest();

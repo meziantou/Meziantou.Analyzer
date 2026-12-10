@@ -80,8 +80,34 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsAnalyzer : Di
 
             return ImmutableDictionary<string, string?>.Empty
                 .Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.HasDefaultValueKey, parameter.HasExplicitDefaultValue ? "true" : "false")
-                .Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueKey, value: parameter.HasExplicitDefaultValue ? (defaultExpressionSyntax?.ToString() ?? GetDefaultValueExpression(parameter)) : null);
+                .Add(MethodOverridesShouldNotChangeParameterDefaultsAnalyzerCommon.DefaultValueKey, value: parameter.HasExplicitDefaultValue ? GetDefaultValueExpression(parameter, defaultExpressionSyntax) : null);
         }
+    }
+
+    private static string? GetDefaultValueExpression(IParameterSymbol parameter, ExpressionSyntax? defaultExpressionSyntax)
+    {
+        // The source text only binds in the context of the base method, unless it does not reference any symbol.
+        // Otherwise, a constant of a `using static` directive, a `using` alias, a type of the namespace of the base method, or a private constant
+        // would not bind, or would bind to another symbol, in the override, so the expression is created from the constant value
+        if (defaultExpressionSyntax is not null && IsContextFreeExpression(defaultExpressionSyntax))
+            return defaultExpressionSyntax.ToString();
+
+        return GetDefaultValueExpression(parameter);
+    }
+
+    private static bool IsContextFreeExpression(ExpressionSyntax expression)
+    {
+        foreach (var node in expression.DescendantNodesAndSelf())
+        {
+            // `double.NaN`, `int.MaxValue`: the member of a predefined type binds the same way in every context
+            if (node is SimpleNameSyntax { Parent: MemberAccessExpressionSyntax { Expression: PredefinedTypeSyntax } memberAccess } name && memberAccess.Name == name)
+                continue;
+
+            if (node is NameSyntax)
+                return false;
+        }
+
+        return true;
     }
 
     private static bool HasSameDefaultValue(IParameterSymbol originalParameter, IParameterSymbol parameter)
@@ -118,7 +144,8 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsAnalyzer : Di
         };
     }
 
-    // The parameters declared in a referenced assembly have no syntax, so the expression is created from the constant value
+    // The parameters declared in a referenced assembly have no syntax, and the source text of the other ones may not bind in the override,
+    // so the expression is created from the constant value
     private static string? GetDefaultValueExpression(IParameterSymbol parameter)
     {
         var value = parameter.ExplicitDefaultValue;
