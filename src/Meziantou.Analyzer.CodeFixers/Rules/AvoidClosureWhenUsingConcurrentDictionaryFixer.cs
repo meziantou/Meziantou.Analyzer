@@ -88,7 +88,7 @@ public sealed class AvoidClosureWhenUsingConcurrentDictionaryFixer : CodeFixProv
             arguments = arguments.Replace(arguments[argumentIndex], arguments[argumentIndex].WithExpression(lambdaWithParameter));
         }
 
-        arguments = arguments.Add(Argument(CreateIdentifierName(capturedSymbol.Name)));
+        arguments = arguments.Add(Argument(IdentifierHelper.CreateIdentifierName(capturedSymbol.Name)));
         var newInvocation = invocationSyntax.WithArgumentList(invocationSyntax.ArgumentList.WithArguments(arguments));
 
         var editor = await DocumentEditor.CreateAsync(document, cancellationToken).ConfigureAwait(false);
@@ -322,17 +322,6 @@ public sealed class AvoidClosureWhenUsingConcurrentDictionaryFixer : CodeFixProv
         }
     }
 
-    /// <summary>
-    /// Creates an identifier from the name of a symbol, which does not contain the <c>@</c> of a verbatim identifier such as <c>@object</c>.
-    /// </summary>
-    private static IdentifierNameSyntax CreateIdentifierName(string name)
-    {
-        var identifier = SyntaxFacts.GetKeywordKind(name) is SyntaxKind.None
-            ? Identifier(name)
-            : VerbatimIdentifier(leading: default, text: name, valueText: name, trailing: default);
-        return IdentifierName(identifier);
-    }
-
     private static bool TryGetAnonymousFunctionOperation(SemanticModel semanticModel, SyntaxNode node, CancellationToken cancellationToken, [NotNullWhen(true)] out IAnonymousFunctionOperation? lambdaOperation)
     {
         var operation = semanticModel.GetOperation(node, cancellationToken);
@@ -431,7 +420,7 @@ public sealed class AvoidClosureWhenUsingConcurrentDictionaryFixer : CodeFixProv
             var symbol = semanticModel.GetSymbolInfo(node).Symbol;
             if (symbol is not null && symbol.IsEqualTo(symbolToReplace))
             {
-                return CreateIdentifierName(replacementParameterName).WithTriviaFrom(node);
+                return IdentifierHelper.CreateIdentifierName(replacementParameterName).WithTriviaFrom(node);
             }
 
             return base.VisitIdentifierName(node);

@@ -150,7 +150,7 @@ public sealed class BlazorPropertyInjectionShouldUseConstructorInjectionFixer : 
                     List<AttributeListSyntax>(),
                     TokenList(),
                     p.PropertyType,
-                    CreateParameterIdentifier(p.ParameterName),
+                    IdentifierHelper.CreateIdentifier(p.ParameterName),
                     null))
                 .ToList();
 
@@ -224,14 +224,6 @@ public sealed class BlazorPropertyInjectionShouldUseConstructorInjectionFixer : 
     private static bool HasExplicitNonPrimaryConstructors(TypeDeclarationSyntax typeDeclaration)
     {
         return typeDeclaration.Members.OfType<ConstructorDeclarationSyntax>().Any();
-    }
-
-    // The parameter name is the camel-cased property name, which can be a keyword: Event => @event
-    private static SyntaxToken CreateParameterIdentifier(string parameterName)
-    {
-        return SyntaxFacts.GetKeywordKind(parameterName) is SyntaxKind.None
-            ? Identifier(parameterName)
-            : VerbatimIdentifier(leading: default, text: parameterName, valueText: parameterName, trailing: default);
     }
 
     internal static string ComputeParameterName(string propertyName)
