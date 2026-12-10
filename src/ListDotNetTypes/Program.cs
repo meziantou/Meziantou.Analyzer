@@ -23,7 +23,7 @@ foreach (var includePreview in new[] { false, true })
     foreach (var packageName in packages)
     {
         var versions = await resource.GetAllVersionsAsync(packageName, cache, NullLogger.Instance, CancellationToken.None);
-        var latestVersion = versions.Where(v => includePreview || !v.IsPrerelease).Max();
+        var latestVersion = versions.Where(v => includePreview || !v.IsPrerelease).Max() ?? throw new InvalidOperationException($"Cannot find a version of {packageName}");
         Console.WriteLine(packageName + "@" + latestVersion);
 
         using var packageStream = new MemoryStream();
