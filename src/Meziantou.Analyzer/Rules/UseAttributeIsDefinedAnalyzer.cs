@@ -3,9 +3,6 @@ namespace Meziantou.Analyzer.Rules;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class UseAttributeIsDefinedAnalyzer : DiagnosticAnalyzer
 {
-    private const string EnumerableAnyMethodDocId = "M:System.Linq.Enumerable.Any``1(System.Collections.Generic.IEnumerable{``0})";
-    private const string EnumerableCountMethodDocId = "M:System.Linq.Enumerable.Count``1(System.Collections.Generic.IEnumerable{``0})";
-
     private static readonly DiagnosticDescriptor Rule = new(
         RuleIdentifiers.UseAttributeIsDefined,
         title: "Use Attribute.IsDefined instead of GetCustomAttribute(s)",
@@ -43,8 +40,8 @@ public sealed class UseAttributeIsDefinedAnalyzer : DiagnosticAnalyzer
         private readonly INamedTypeSymbol? _memberInfoSymbol = compilation.GetCachedTypeByMetadataName("System.Reflection.MemberInfo");
         private readonly INamedTypeSymbol? _typeSymbol = compilation.GetCachedTypeByMetadataName("System.Type");
         private readonly INamedTypeSymbol? _customAttributeExtensionsSymbol = compilation.GetCachedTypeByMetadataName("System.Reflection.CustomAttributeExtensions");
-        private readonly IMethodSymbol? _enumerableAnyMethod = DocumentationCommentId.GetFirstSymbolForDeclarationId(EnumerableAnyMethodDocId, compilation) as IMethodSymbol;
-        private readonly IMethodSymbol? _enumerableCountMethod = DocumentationCommentId.GetFirstSymbolForDeclarationId(EnumerableCountMethodDocId, compilation) as IMethodSymbol;
+        private readonly IMethodSymbol? _enumerableAnyMethod = compilation.GetCachedTypeByMetadataName("System.Linq.Enumerable").GetGenericMethodWithEnumerableParameter("Any");
+        private readonly IMethodSymbol? _enumerableCountMethod = compilation.GetCachedTypeByMetadataName("System.Linq.Enumerable").GetGenericMethodWithEnumerableParameter("Count");
 
         public bool IsValid => _attributeSymbol is not null;
 

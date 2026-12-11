@@ -7,6 +7,28 @@ internal static class TypeSymbolExtensions
     private static readonly string[] NUnit_Framework = ["NUnit", "Framework"];
     private static readonly string[] Xunit = ["Xunit"];
 
+    /// <summary>
+    /// Gets the method <c>name&lt;T&gt;(IEnumerable&lt;T&gt;)</c> declared by the type, such as <c>Enumerable.Any&lt;T&gt;(IEnumerable&lt;T&gt;)</c>.
+    /// This is the method of the documentation ID <c>M:Type.Name``1(System.Collections.Generic.IEnumerable{``0})</c>, which is much faster
+    /// to find in the members of the type than with <see cref="DocumentationCommentId"/>, as it searches the namespaces of all the references.
+    /// </summary>
+    public static IMethodSymbol? GetGenericMethodWithEnumerableParameter(this INamedTypeSymbol? typeSymbol, string name)
+    {
+        if (typeSymbol is null)
+            return null;
+
+        foreach (var member in typeSymbol.GetMembers(name))
+        {
+            if (member is IMethodSymbol { TypeParameters: [var typeParameter], Parameters: [{ Type: INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Collections_Generic_IEnumerable_T, TypeArguments: [var typeArgument] } }] } method
+                && typeArgument.IsEqualTo(typeParameter))
+            {
+                return method;
+            }
+        }
+
+        return null;
+    }
+
     public static bool IsUnitTestClass(this ITypeSymbol typeSymbol)
     {
         var attributes = typeSymbol.GetAttributes();

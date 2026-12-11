@@ -142,7 +142,7 @@ public sealed class OptimizeLinqUsageAnalyzer : DiagnosticAnalyzer
             IReadOnlyListOfTSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.Generic.IReadOnlyList`1");
             ICollectionSymbol = compilation.GetCachedTypeByMetadataName("System.Collections.ICollection");
 
-            HasEnumerableOrderMethod = DocumentationCommentId.GetFirstSymbolForDeclarationId("M:System.Linq.Enumerable.Order``1(System.Collections.Generic.IEnumerable{``0})", compilation) is not null;
+            HasEnumerableOrderMethod = EnumerableSymbol.GetGenericMethodWithEnumerableParameter("Order") is not null;
         }
 
         public bool IsValid => ExtensionMethodOwnerTypes.Count > 0;
