@@ -243,6 +243,9 @@
 |[MA0243](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0243.md)|Usage|Use an escape sequence for invisible characters|<span title='Info'>ℹ️</span>|❌|✔️|❌|
 |[MA0244](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0244.md)|Usage|Use a decimal literal instead of converting a floating-point constant to decimal|<span title='Warning'>⚠️</span>|✔️|✔️|❌|
 |[MA0245](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0245.md)|Usage|Review the conversion of a floating-point value to decimal|<span title='Info'>ℹ️</span>|❌|❌|❌|
+|[MA0246](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0246.md)|Design|Conditional nullable attribute requires a member that returns bool|<span title='Warning'>⚠️</span>|✔️|❌|❌|
+|[MA0247](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0247.md)|Design|MemberNotNull attribute has no effect|<span title='Warning'>⚠️</span>|✔️|❌|❌|
+|[MA0248](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0248.md)|Design|DoesNotReturnIf attribute requires a bool parameter|<span title='Warning'>⚠️</span>|✔️|❌|❌|
 
 |Id|Suppressed rule|Justification|
 |--|---------------|-------------|

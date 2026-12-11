@@ -273,6 +273,9 @@ If you are already using other analyzers, you can check [which rules are duplica
 |[MA0243](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0243.md)|Usage|Use an escape sequence for invisible characters|ℹ️|❌|✔️|❌|
 |[MA0244](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0244.md)|Usage|Use a decimal literal instead of converting a floating-point constant to decimal|⚠️|✔️|✔️|❌|
 |[MA0245](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0245.md)|Usage|Review the conversion of a floating-point value to decimal|ℹ️|❌|❌|❌|
+|[MA0246](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0246.md)|Design|Conditional nullable attribute requires a member that returns bool|⚠️|✔️|❌|❌|
+|[MA0247](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0247.md)|Design|MemberNotNull attribute has no effect|⚠️|✔️|❌|❌|
+|[MA0248](https://github.com/meziantou/Meziantou.Analyzer/blob/main/docs/Rules/MA0248.md)|Design|DoesNotReturnIf attribute requires a bool parameter|⚠️|✔️|❌|❌|
 
 <!-- rules -->
 

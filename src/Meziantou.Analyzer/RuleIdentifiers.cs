@@ -244,6 +244,9 @@ internal static class RuleIdentifiers
     public const string UseEscapeSequenceForInvisibleCharacter = "MA0243";
     public const string UseDecimalLiteralInsteadOfConvertingFloatingPointConstant = "MA0244";
     public const string ReviewFloatingPointToDecimalConversion = "MA0245";
+    public const string ConditionalNullableAttributeRequiresBooleanReturn = "MA0246";
+    public const string MemberNotNullAttributeShouldHaveAnEffect = "MA0247";
+    public const string DoesNotReturnIfAttributeRequiresBooleanParameter = "MA0248";
 
     public static string GetHelpUri(string identifier)
     {
