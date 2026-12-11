@@ -727,3 +727,12 @@ dotnet_diagnostic.MA0244.severity = warning
 
 # MA0245: Review the conversion of a floating-point value to decimal
 dotnet_diagnostic.MA0245.severity = warning
+
+# MA0246: Conditional nullable attribute requires a member that returns bool
+dotnet_diagnostic.MA0246.severity = warning
+
+# MA0247: MemberNotNull attribute has no effect
+dotnet_diagnostic.MA0247.severity = warning
+
+# MA0248: DoesNotReturnIf attribute requires a bool parameter
+dotnet_diagnostic.MA0248.severity = warning
