@@ -45,6 +45,17 @@ internal static class CompilationTypeCache
         return GetCache(compilation).GetBestType(fullyQualifiedMetadataName);
     }
 
+    /// <summary>
+    /// Indicates whether an assembly might declare the top-level type of a metadata name, using <see cref="IAssemblySymbol.TypeNames"/>,
+    /// which contains the names of the types it declares. The metadata names of the <see langword="file"/> types, which start with <c>&lt;</c>,
+    /// are not in it, so these types might always be declared.
+    /// </summary>
+    private static bool MightDeclareType(ICollection<string> typeNames, string fullyQualifiedMetadataName)
+    {
+        var (topLevelTypeName, unmangledTopLevelTypeName) = GetTopLevelTypeNames(fullyQualifiedMetadataName);
+        return topLevelTypeName is ['<', ..] || MightDeclareType(typeNames, topLevelTypeName, unmangledTopLevelTypeName);
+    }
+
     private static bool MightDeclareType(ICollection<string> typeNames, string topLevelTypeName, string unmangledTopLevelTypeName)
     {
         return typeNames.Contains(unmangledTopLevelTypeName) || (!ReferenceEquals(topLevelTypeName, unmangledTopLevelTypeName) && typeNames.Contains(topLevelTypeName));
@@ -180,6 +191,7 @@ internal static class CompilationTypeCache
     {
         private readonly Compilation _compilation;
         private readonly ReferenceCache _references;
+        private readonly ICollection<string> _sourceTypeNames;
         private readonly ConcurrentDictionary<string, INamedTypeSymbol?> _type = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, ImmutableArray<INamedTypeSymbol>> _types = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, INamedTypeSymbol?> _bestType = new(StringComparer.Ordinal);
@@ -192,6 +204,7 @@ internal static class CompilationTypeCache
         {
             _compilation = compilation;
             _references = GetReferenceCache(compilation);
+            _sourceTypeNames = compilation.Assembly.TypeNames;
             _getTypeFromCompilation = compilation.GetTypeByMetadataName;
             _getType = GetTypeCore;
             _getTypes = GetTypesCore;
@@ -207,12 +220,14 @@ internal static class CompilationTypeCache
         /// <summary>
         /// <see cref="Compilation.GetTypeByMetadataName(string)"/> returns the type of the compilation when it declares the top-level type,
         /// using the same search as <see cref="IAssemblySymbol.GetTypeByMetadataName(string)"/>, and only searches the references otherwise.
+        /// The search of the compilation is skipped when it does not declare a type with the name of the top-level type, which is much
+        /// faster than searching its namespaces on every new compilation, as most of the types the analyzers look up are not declared in it.
         /// </summary>
         private INamedTypeSymbol? GetTypeCore(string fullyQualifiedMetadataName)
         {
             var nestedTypeSeparatorIndex = fullyQualifiedMetadataName.IndexOf('+', StringComparison.Ordinal);
             var topLevelTypeName = nestedTypeSeparatorIndex >= 0 ? fullyQualifiedMetadataName[..nestedTypeSeparatorIndex] : fullyQualifiedMetadataName;
-            if (_compilation.Assembly.GetTypeByMetadataName(topLevelTypeName) is not null)
+            if (MightDeclareType(_sourceTypeNames, fullyQualifiedMetadataName) && _compilation.Assembly.GetTypeByMetadataName(topLevelTypeName) is not null)
                 return _compilation.GetTypeByMetadataName(fullyQualifiedMetadataName);
 
             return _references.TypeFromReferences.GetOrAdd(fullyQualifiedMetadataName, _getTypeFromCompilation);
@@ -222,7 +237,7 @@ internal static class CompilationTypeCache
         private ImmutableArray<INamedTypeSymbol> GetTypesCore(string fullyQualifiedMetadataName)
         {
             var typesFromReferences = _references.GetTypes(fullyQualifiedMetadataName);
-            if (_compilation.Assembly.GetTypeByMetadataName(fullyQualifiedMetadataName) is { } type)
+            if (MightDeclareType(_sourceTypeNames, fullyQualifiedMetadataName) && _compilation.Assembly.GetTypeByMetadataName(fullyQualifiedMetadataName) is { } type)
                 return typesFromReferences.Insert(0, type);
 
             return typesFromReferences;

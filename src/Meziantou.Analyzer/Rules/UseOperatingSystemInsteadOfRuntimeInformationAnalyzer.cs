@@ -22,9 +22,12 @@ public sealed class UseOperatingSystemInsteadOfRuntimeInformationAnalyzer : Diag
         context.ConfigureAnalysisOfGeneratedCode(GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
         context.RegisterCompilationStartAction(context =>
         {
-            var isOSPlatformSymbol = DocumentationCommentId.GetFirstSymbolForDeclarationId("M:System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform)", context.Compilation);
+            // RuntimeInformation.IsOSPlatform(OSPlatform) and OperatingSystem.IsWindows()
             var osPlatformSymbol = context.Compilation.GetCachedTypeByMetadataName("System.Runtime.InteropServices.OSPlatform");
-            var operatingSystemSymbol = DocumentationCommentId.GetFirstSymbolForDeclarationId("M:System.OperatingSystem.IsWindows", context.Compilation);
+            var isOSPlatformSymbol = context.Compilation.GetCachedTypeByMetadataName("System.Runtime.InteropServices.RuntimeInformation")?.GetMembers("IsOSPlatform")
+                .FirstOrDefault(member => member is IMethodSymbol { Parameters: [{ Type: var parameterType }] } && parameterType.IsEqualTo(osPlatformSymbol));
+            var operatingSystemSymbol = context.Compilation.GetCachedTypeByMetadataName("System.OperatingSystem")?.GetMembers("IsWindows")
+                .FirstOrDefault(member => member is IMethodSymbol { Parameters.IsEmpty: true });
             if (isOSPlatformSymbol is null || operatingSystemSymbol is null || !context.Compilation.IsSymbolAccessibleWithin(operatingSystemSymbol, context.Compilation.Assembly) || osPlatformSymbol is null)
                 return;
 

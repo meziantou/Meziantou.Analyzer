@@ -3,8 +3,6 @@ namespace Meziantou.Analyzer.Rules;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class UseHasFlagMethodAnalyzer : DiagnosticAnalyzer
 {
-    private const string EnumHasFlagMethodDocumentationId = "M:System.Enum.HasFlag(System.Enum)";
-
     private static readonly DiagnosticDescriptor UseHasFlagRule = new(
         RuleIdentifiers.UseHasFlagMethod,
         title: "Use HasFlag instead of bitwise checks",
@@ -34,7 +32,9 @@ public sealed class UseHasFlagMethodAnalyzer : DiagnosticAnalyzer
 
         context.RegisterCompilationStartAction(compilationContext =>
         {
-            var hasFlagMethod = DocumentationCommentId.GetFirstSymbolForDeclarationId(EnumHasFlagMethodDocumentationId, compilationContext.Compilation) as IMethodSymbol;
+            // Enum.HasFlag(Enum)
+            var enumSymbol = compilationContext.Compilation.GetSpecialType(SpecialType.System_Enum);
+            var hasFlagMethod = enumSymbol.GetMembers("HasFlag").OfType<IMethodSymbol>().FirstOrDefault(method => method.Parameters is [{ Type: var parameterType }] && parameterType.IsEqualTo(enumSymbol));
 
             compilationContext.RegisterOperationAction(AnalyzeBinary, OperationKind.Binary);
             compilationContext.RegisterOperationAction(AnalyzeIsPattern, OperationKind.IsPattern);

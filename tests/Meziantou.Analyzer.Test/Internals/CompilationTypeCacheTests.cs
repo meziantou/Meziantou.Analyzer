@@ -109,6 +109,50 @@ public sealed class CompilationTypeCacheTests
     }
 
     [Fact]
+    public void ReturnsTheSameTypesAsRoslyn_TypesDeclaredInCompilation()
+    {
+        // The compilation is only searched when it declares a type with the name of the top-level type, so all the kinds of types must be found
+        var compilation = CreateCompilation("""
+            System.Console.WriteLine();
+
+            class GlobalClass { }
+            struct GlobalStruct { }
+            record GlobalRecord;
+            enum GlobalEnum { }
+            delegate void GlobalDelegate();
+
+            namespace System
+            {
+                public readonly struct Index { }
+                public static class StringExtensions { extension(string value) { public bool IsEmpty => value.Length is 0; } }
+            }
+
+            namespace Sample.Nested
+            {
+                interface IInterface<T> { }
+                record struct Pair<T1, T2>(T1 First, T2 Second);
+                partial class Partial { }
+                partial class Partial { public class Inner<T> { } }
+            }
+            """);
+
+        string[] metadataNames =
+        [
+            "Program", "GlobalClass", "GlobalStruct", "GlobalRecord", "GlobalEnum", "GlobalDelegate",
+            "System.Index", "System.StringExtensions", "System.String",
+            "Sample.Nested.IInterface`1", "Sample.Nested.IInterface", "Sample.Nested.Pair`2", "Sample.Nested.Pair",
+            "Sample.Nested.Partial", "Sample.Nested.Partial+Inner`1", "Sample.Nested.Partial+Missing", "Sample.Nested.Missing",
+        ];
+        foreach (var metadataName in metadataNames)
+        {
+            AssertSameTypes(compilation, metadataName);
+        }
+
+        Assert.NotNull(compilation.GetCachedTypeByMetadataName("Program"));
+        Assert.Same(compilation.Assembly, compilation.GetCachedTypeByMetadataName("System.Index")?.ContainingAssembly);
+    }
+
+    [Fact]
     public void ReturnsTheSameTypesAsRoslyn_CompilationsSharingReferences()
     {
         // The types of the references are cached for the compilations that share their references, while each compilation declares its own types
