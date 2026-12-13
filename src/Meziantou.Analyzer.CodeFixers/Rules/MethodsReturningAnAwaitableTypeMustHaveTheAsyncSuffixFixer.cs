@@ -5,6 +5,8 @@ namespace Meziantou.Analyzer.Rules;
 [ExportCodeFixProvider(LanguageNames.CSharp), Shared]
 public sealed class MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffixFixer : CodeFixProvider
 {
+    private const int MaxAnonymousFunctionDepthWithSyntaxErrors = 8;
+
     public override ImmutableArray<string> FixableDiagnosticIds =>
         ImmutableArray.Create(
             RuleIdentifiers.MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffix,
@@ -47,6 +49,11 @@ public sealed class MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffixFixer :
         }
 
         if (methodSymbol is null)
+            return;
+
+        // The renamer binds the nested anonymous functions many times, which takes several seconds when they are deeply nested.
+        // Syntax errors, such as missing braces, can nest all the anonymous functions of the document.
+        if (root.ContainsDiagnostics && HasDeeplyNestedAnonymousFunction(root))
             return;
 
         foreach (var diagnostic in context.Diagnostics)
@@ -96,6 +103,13 @@ public sealed class MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffixFixer :
                     diagnostic);
             }
         }
+    }
+
+    private static bool HasDeeplyNestedAnonymousFunction(SyntaxNode root)
+    {
+        return root.DescendantNodes()
+            .OfType<AnonymousFunctionExpressionSyntax>()
+            .Any(node => node.Ancestors().OfType<AnonymousFunctionExpressionSyntax>().Skip(MaxAnonymousFunctionDepthWithSyntaxErrors - 1).Any());
     }
 
     /// <summary>

@@ -743,4 +743,51 @@ public sealed class MethodsReturningAnAwaitableTypeMustHaveTheAsyncSuffixAnalyze
 
         return test.RunAsync();
     }
+
+    [Fact]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1854")]
+    public Task InvalidCode_DeeplyNestedAnonymousFunctions_NoCodeFix()
+    {
+        const string Source = """
+            using System.Threading.Tasks;
+            class Test
+            {
+                Task {|MA0137:Foo|}() => throw null;
+                void Bar() { object o = () => () => () => () => () => () => () => () => () => Foo(); int a = }
+            }
+            """;
+        var test = CreateTest();
+        // The code does not compile, so the compiler diagnostics cannot be verified
+        test.CompilerDiagnostics = CompilerDiagnostics.None;
+        test.TestCode = Source;
+        test.FixedCode = Source;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task InvalidCode_NestedAnonymousFunctions_CodeFix()
+    {
+        var test = CreateTest();
+        // The code does not compile, so the compiler diagnostics cannot be verified
+        test.CompilerDiagnostics = CompilerDiagnostics.None;
+        test.TestCode = """
+            using System.Threading.Tasks;
+            class Test
+            {
+                Task {|MA0137:Foo|}() => throw null;
+                void Bar() { object o = () => () => () => () => () => () => () => () => Foo(); int a = }
+            }
+            """;
+        test.FixedCode = """
+            using System.Threading.Tasks;
+            class Test
+            {
+                Task FooAsync() => throw null;
+                void Bar() { object o = () => () => () => () => () => () => () => () => FooAsync(); int a = }
+            }
+            """;
+
+        return test.RunAsync();
+    }
 }

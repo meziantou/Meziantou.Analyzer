@@ -1,6 +1,7 @@
 using Meziantou.Analyzer.Test.Harness;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using TestBehaviors = Microsoft.CodeAnalysis.Testing.TestBehaviors;
 using DiagnosticResult = Microsoft.CodeAnalysis.Testing.DiagnosticResult;
 using CodeFixTest = Meziantou.Analyzer.Test.Harness.CSharpCodeFixTest<
     Meziantou.Analyzer.Rules.MethodOverridesShouldNotChangeParameterDefaultsAnalyzer,
@@ -660,5 +661,108 @@ public sealed class MethodOverridesShouldNotChangeParameterDefaultsAnalyzerTests
             """;
 
         await test.RunAsync();
+    }
+
+    [Fact]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1853")]
+    public Task Override_FollowingParametersHaveNoDefaultValue_FixesFollowingParameters()
+    {
+        var test = CreateTest();
+        // Setting only the default value of the first parameter does not compile (CS1737)
+        test.NumberOfIncrementalIterations = 1;
+        test.TestCode = """
+            class Base
+            {
+                public virtual void M(int a, int x = -(1 << 4), double y = 1e3, string z = "a", params int[] w) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(int a, int {|MA0061:x|}, double {|MA0061:y|}, string {|MA0061:z|}, params int[] w) { }
+            }
+            """;
+        test.FixedCode = """
+            class Base
+            {
+                public virtual void M(int a, int x = -(1 << 4), double y = 1e3, string z = "a", params int[] w) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(int a, int x = -(1 << 4), double y = 1e3, string z = "a", params int[] w) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Override_OriginalParametersHaveNoDefault_FixAll()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class Base
+            {
+                public virtual void M(int x, int y, int z) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(int {|MA0061:x|} = 0, int {|MA0061:y|} = 1, int {|MA0061:z|} = 2) { }
+            }
+            """;
+        test.FixedCode = """
+            class Base
+            {
+                public virtual void M(int x, int y, int z) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(int x, int y, int z) { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Override_PrecedingParameterHasDefaultValue_RemovesPrecedingDefaultValue()
+    {
+        var test = CreateTest();
+        // Removing only the default value of the second parameter does not compile (CS1737)
+        test.TestBehaviors |= TestBehaviors.SkipSuppressionCheck;
+        test.TestCode = """
+            class Base
+            {
+                public virtual void M(int x, int y) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(
+            #pragma warning disable MA0061
+                    int x = 0,
+            #pragma warning restore MA0061
+                    int {|MA0061:y|} = 0) { }
+            }
+            """;
+        test.FixedCode = """
+            class Base
+            {
+                public virtual void M(int x, int y) { }
+            }
+
+            class Derived : Base
+            {
+                public override void M(
+            #pragma warning disable MA0061
+                    int x,
+            #pragma warning restore MA0061
+                    int y) { }
+            }
+            """;
+
+        return test.RunAsync();
     }
 }
