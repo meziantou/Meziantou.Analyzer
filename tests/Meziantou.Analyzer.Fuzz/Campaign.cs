@@ -5,185 +5,220 @@ using Meziantou.Framework;
 namespace Meziantou.Analyzer.Fuzz;
 
 /// <summary>
-/// A fuzzing session: start one libFuzzer worker per core until the deadline, triage the inputs that stop a worker,
-/// then merge the corpus for the next session, replay the inputs of the findings in new processes, and minimize the inputs that reproduce them.
+/// A fuzzing session: run <c>dotnet fuzz</c> with one worker per core, triage the inputs that kill a worker while the others keep fuzzing,
+/// then minimize the corpus for the next session, replay the inputs of the findings in new processes, and minimize the inputs that reproduce them.
 /// </summary>
 /// <remarks>
 /// The output folder contains:
 /// <list type="bullet">
-///   <item><c>seeds/</c>: the snippets of the tests, and <c>csharp.dict</c>, the libFuzzer dictionary</item>
-///   <item><c>corpus/</c>: the inputs discovered by the workers, shared by all of them</item>
-///   <item><c>corpus-merged/</c>: the minimal corpus that covers the same code as the corpus and the previous corpus</item>
+///   <item><c>seeds/</c>: the snippets of the tests</item>
+///   <item><c>corpus/</c>: the inputs of the previous corpus, and the ones discovered by the workers, shared by all of them</item>
+///   <item><c>corpus-merged/</c>: the minimal corpus that covers the same code as the corpus, and the state of the fuzzer, for the next session</item>
 ///   <item><c>findings/</c>: one folder per finding, see <see cref="FindingStore"/></item>
-///   <item><c>artifacts/</c>, <c>logs/</c>, <c>state/</c>: the crashes saved by libFuzzer, the output of each run, and the files of the workers</item>
+///   <item><c>crashes/</c>: the crashes saved by the fuzzer, with their stack trace</item>
+///   <item><c>killers/</c>: the inputs that killed a worker, or that did not complete</item>
+///   <item><c>logs/</c>, <c>state/</c>: the output of each command, and the files of the workers</item>
 /// </list>
 /// </remarks>
 internal sealed class Campaign
 {
-    private const int MaxInputLength = 16 * 1024;
-    private const int MaxConsecutiveUnexplainedStops = 5;
+    // Saved by the fuzzer in its output folder: the maximum length and the dictionaries to resume from
+    private const string FuzzerStateFileName = "fuzzer-state.json";
 
-    private readonly FullPath _libFuzzer;
     private readonly FullPath _output;
-    private readonly FullPath? _previousCorpus;
     private readonly int _timeoutSeconds;
-    private readonly Lock _suppressedComponentsLock = new();
 
-    private Campaign(FullPath libFuzzer, FullPath output, FullPath? previousCorpus, int timeoutSeconds)
+    private Campaign(FullPath output, int timeoutSeconds)
     {
-        _libFuzzer = libFuzzer;
         _output = output;
-        _previousCorpus = previousCorpus is { } path && Directory.Exists(path) && Directory.EnumerateFiles(path).Any() ? path : null;
         _timeoutSeconds = timeoutSeconds;
     }
 
     private FullPath SeedsDirectory => _output / "seeds";
-    private FullPath DictionaryPath => _output / "seeds" / "csharp.dict";
     private FullPath CorpusDirectory => _output / "corpus";
     private FullPath MergedCorpusDirectory => _output / "corpus-merged";
     private FullPath FindingsDirectory => _output / "findings";
-    private FullPath ArtifactsDirectory => _output / "artifacts";
+    private FullPath CrashesDirectory => _output / "crashes";
+    private FullPath KillersDirectory => _output / "killers";
     private FullPath LogsDirectory => _output / "logs";
-    private FullPath StateDirectory => _output / "state";
+    private FullPath RunningInputsDirectory => _output / "state" / "running";
     private FullPath SuppressedComponentsFile => _output / "state" / "suppressed.txt";
+
+    // The time a replayed input has to complete, twice the one of the fuzzer, as the replays run while the workers use all the cores
+    private TimeSpan ReplayTimeout => TimeSpan.FromSeconds(_timeoutSeconds * 2);
 
     public static async Task<int> RunAsync(CommandLineArguments arguments)
     {
-        var campaign = new Campaign(
-            FullPath.FromPath(arguments.GetRequiredString("libfuzzer")),
-            FullPath.FromPath(arguments.GetRequiredString("output")),
-            arguments.GetString("previous-corpus") is { } previousCorpus ? FullPath.FromPath(previousCorpus) : null,
-            arguments.GetInt32("timeout", 30));
-
+        var campaign = new Campaign(FullPath.FromPath(arguments.GetRequiredString("output")), arguments.GetInt32("timeout", 30));
         var workerCount = arguments.GetInt32("workers", Environment.ProcessorCount);
         var duration = TimeSpan.FromMinutes(arguments.GetInt32("duration", 60));
         var mergeDuration = TimeSpan.FromMinutes(arguments.GetInt32("merge-minutes", 30));
         var minimizeDuration = TimeSpan.FromMinutes(arguments.GetInt32("minimize-minutes", 30));
 
-        foreach (var directory in new[] { campaign.CorpusDirectory, campaign.FindingsDirectory, campaign.ArtifactsDirectory, campaign.LogsDirectory, campaign.StateDirectory })
+        foreach (var directory in new[] { campaign.CorpusDirectory, campaign.FindingsDirectory, campaign.KillersDirectory, campaign.LogsDirectory, campaign.RunningInputsDirectory })
         {
             Directory.CreateDirectory(directory);
         }
 
-        var seedCount = CorpusExtractor.Extract(FullPath.FromPath(arguments.GetRequiredString("tests")), campaign.SeedsDirectory, campaign.DictionaryPath, workerCount);
+        if (arguments.GetString("previous-corpus") is { } previousCorpus)
+        {
+            campaign.ImportPreviousCorpus(FullPath.FromPath(previousCorpus));
+        }
+
+        var seedCount = CorpusExtractor.Extract(FullPath.FromPath(arguments.GetRequiredString("tests")), campaign.SeedsDirectory);
         Log($"{seedCount} seeds, {workerCount} workers, fuzzing for {duration}");
 
-        var deadline = DateTimeOffset.UtcNow + duration;
-        await Task.WhenAll(Enumerable.Range(0, workerCount).Select(index => campaign.RunWorkerAsync(index, deadline))).ConfigureAwait(false);
+        using var fuzzerCompleted = new CancellationTokenSource();
+        var triageTask = campaign.TriageKillersAsync(fuzzerCompleted.Token);
+        var fuzzerSucceeded = await campaign.RunFuzzerAsync(workerCount, duration).ConfigureAwait(false);
+        await fuzzerCompleted.CancelAsync().ConfigureAwait(false);
+        await triageTask.ConfigureAwait(false);
 
         await campaign.MergeCorpusAsync(mergeDuration).ConfigureAwait(false);
-        await VerifyFindingsAsync(campaign.FindingsDirectory, TimeSpan.FromSeconds(campaign._timeoutSeconds * 2)).ConfigureAwait(false);
+        await VerifyFindingsAsync(campaign.FindingsDirectory, campaign.ReplayTimeout).ConfigureAwait(false);
         await campaign.MinimizeFindingsAsync(minimizeDuration).ConfigureAwait(false);
         campaign.PrintSummary();
-        return 0;
+        return fuzzerSucceeded ? 0 : 1;
     }
 
-    private async Task RunWorkerAsync(int index, DateTimeOffset deadline)
+    private void ImportPreviousCorpus(FullPath previousCorpus)
     {
-        var currentInputFile = StateDirectory / $"worker{index}.input";
-        var consecutiveUnexplainedStops = 0;
-        for (var run = 0; ; run++)
+        if (!Directory.Exists(previousCorpus))
+            return;
+
+        var count = 0;
+        foreach (var file in Directory.EnumerateFiles(previousCorpus).Select(FullPath.FromPath))
         {
-            var remaining = deadline - DateTimeOffset.UtcNow;
-            if (remaining < TimeSpan.FromMinutes(1))
-                return;
-
-            var name = $"worker{index}-run{run}";
-            var logFile = LogsDirectory / $"{name}.log";
-            var artifactPrefix = $"{ArtifactsDirectory / name}-";
-            List<string> libFuzzerArguments =
-            [
-                .. GetCommonArguments(),
-                $"-seed={(index * 1000) + run + 1}",
-                $"-max_total_time={(int)remaining.TotalSeconds}",
-                $"-artifact_prefix={artifactPrefix}",
-                "-print_final_stats=1",
-                .. GetHarnessArguments(),
-                CorpusDirectory,
-                SeedsDirectory / $"shard-{index}",
-            ];
-
-            if (_previousCorpus is { } previousCorpus)
+            if (file.Name is FuzzerStateFileName)
             {
-                libFuzzerArguments.Add(previousCorpus);
+                File.Copy(file, _output / FuzzerStateFileName, overwrite: true);
+                continue;
             }
 
-            var environment = GetHarnessEnvironment(saveFindings: true);
-            environment[FuzzEnvironment.CurrentInputFileVariable] = currentInputFile;
+            File.Copy(file, CorpusDirectory / file.Name, overwrite: true);
+            count++;
+        }
 
-            Log($"[{name}] Starting libFuzzer for {remaining}");
-            var result = await ChildProcess.RunAsync(_libFuzzer, libFuzzerArguments, environment, logFile, remaining + TimeSpan.FromMinutes(5), isolateProcessGroup: true, CancellationToken.None).ConfigureAwait(false);
-            if (result.ExitCode is 0)
-                return;
+        Log($"{count} inputs in the previous corpus");
+    }
 
-            // libFuzzer saves the inputs that time out or crash, but the harness is another process, so when it dies without reporting
-            // the crash to libFuzzer, the input is the last one the harness wrote
-            var timeoutArtifact = Directory.EnumerateFiles(ArtifactsDirectory, $"{name}-timeout-*").FirstOrDefault();
-            var crashArtifact = Directory.EnumerateFiles(ArtifactsDirectory, $"{name}-crash-*").FirstOrDefault();
-            var (kind, input) = (timeoutArtifact, crashArtifact) switch
+    private async Task<bool> RunFuzzerAsync(int workerCount, TimeSpan duration)
+    {
+        List<string> arguments =
+        [
+            "run",
+            .. GetTargetArguments(),
+            .. GetInstrumentationArguments(),
+            "--output", _output,
+            "--corpus", CorpusDirectory,
+            "--crashes", CrashesDirectory,
+            "--seeds", SeedsDirectory,
+            "--jobs", workerCount.ToString(CultureInfo.InvariantCulture),
+            "--max-time", $"{duration.TotalSeconds:F0}s",
+            "--keep-going",
+
+            // The inputs go through the parser of Roslyn, which is not instrumented, so the concolic execution cannot relate the branches of the rules to the input
+            "--no-auto-concolic",
+        ];
+
+        var environment = GetHarnessEnvironment(saveFindings: true);
+        environment[FuzzEnvironment.RunningInputsDirectoryVariable] = RunningInputsDirectory;
+
+        // --max-time does not include the instrumentation and the start of the workers
+        var logFile = LogsDirectory / "fuzz.log";
+        var result = await RunDotnetFuzzAsync(arguments, environment, logFile, duration + TimeSpan.FromMinutes(10)).ConfigureAwait(false);
+
+        // The fuzzer exits with 1 when an input crashes the target
+        if (result.ExitCode is 0 or 1)
+            return true;
+
+        Log($"The fuzzer failed with exit code {FormatExitCode(result)}, see {logFile}");
+        return false;
+    }
+
+    /// <summary>
+    /// Find the components responsible for the inputs that kill the workers, or that do not complete, while the fuzzer is running.
+    /// The fuzzer restarts the workers, which then do not run these components anymore.
+    /// </summary>
+    private async Task TriageKillersAsync(CancellationToken fuzzerCompleted)
+    {
+        // The fuzzer can be stopped while there are many inputs to triage
+        var deadline = DateTimeOffset.MaxValue;
+        var index = 0;
+        while (true)
+        {
+            // Read before looking for the inputs, so the ones saved just before the end of the fuzzer are triaged
+            var isLastIteration = fuzzerCompleted.IsCancellationRequested;
+            foreach (var runningInput in RunningInput.GetInputsOfDeadProcesses(RunningInputsDirectory))
             {
-                ({ } path, _) => ("timeout", FullPath.FromPath(path)),
-                (_, { } path) => ("crash", FullPath.FromPath(path)),
-                _ => ("crash", CopyCurrentInput(currentInputFile, FullPath.FromPath($"{artifactPrefix}process-crash"))),
-            };
-
-            Log($"[{name}] libFuzzer stopped with exit code {result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "(timeout)"}, triaging the {kind} of {input}");
-            var finding = File.Exists(input) ? await Triage.RunAsync(kind, input, logFile, TimeSpan.FromSeconds(_timeoutSeconds * 2), CancellationToken.None).ConfigureAwait(false) : null;
-            if (finding is null || finding.Component is "unknown")
-            {
-                consecutiveUnexplainedStops++;
-                Log($"[{name}] Cannot find the component responsible for the {kind} ({consecutiveUnexplainedStops} consecutive)");
-                if (consecutiveUnexplainedStops >= MaxConsecutiveUnexplainedStops)
+                if (fuzzerCompleted.IsCancellationRequested && deadline == DateTimeOffset.MaxValue)
                 {
-                    Log($"[{name}] Stopping the worker");
+                    deadline = DateTimeOffset.UtcNow + TimeSpan.FromMinutes(15);
+                }
+
+                if (DateTimeOffset.UtcNow > deadline)
+                {
+                    Log("No time left to triage the other inputs that killed a worker");
                     return;
                 }
-            }
-            else
-            {
-                consecutiveUnexplainedStops = 0;
+
+                var input = KillersDirectory / $"killer-{index.ToString(CultureInfo.InvariantCulture)}.cs";
+                File.Move(runningInput, input, overwrite: true);
+                index++;
+                await TriageKillerAsync(input).ConfigureAwait(false);
             }
 
-            if (finding is not null)
-            {
-                Log($"[{name}] {finding.Title} ({finding.Signature})");
-                FindingStore.Save(FindingsDirectory, finding, Triage.ReadInput(input));
-                if (finding.Component is not "unknown")
-                {
-                    // Do not run the component anymore, so the workers find other issues instead of this one again
-                    lock (_suppressedComponentsLock)
-                    {
-                        File.AppendAllLines(SuppressedComponentsFile, [finding.Component]);
-                    }
-                }
-            }
+            if (isLastIteration)
+                return;
+
+            await Task.Delay(TimeSpan.FromSeconds(5), fuzzerCompleted).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private async Task TriageKillerAsync(FullPath input)
+    {
+        Log($"A worker died, triaging {input}");
+        var finding = await Triage.RunAsync(input, SuppressedComponentsFile, ReplayTimeout, CancellationToken.None).ConfigureAwait(false);
+        if (finding is null)
+        {
+            Log($"{input.Name} does not reproduce the issue without the components that are already disabled");
+            return;
+        }
+
+        Log($"{input.Name}: {finding.Title} ({finding.Signature})");
+        FindingStore.Save(FindingsDirectory, finding, Triage.ReadInput(input));
+        if (Components.FindByName(finding.Component) is not null)
+        {
+            // Do not run the component anymore, so the workers find other issues instead of this one again
+            await File.AppendAllLinesAsync(SuppressedComponentsFile, [finding.Component]).ConfigureAwait(false);
         }
     }
 
     private async Task MergeCorpusAsync(TimeSpan duration)
     {
-        Directory.CreateDirectory(MergedCorpusDirectory);
-        List<string> arguments = ["-merge=1", .. GetCommonArguments(), $"-artifact_prefix={ArtifactsDirectory / "merge"}-", .. GetHarnessArguments(), MergedCorpusDirectory, CorpusDirectory];
-        if (_previousCorpus is { } previousCorpus)
+        // The folder can contain the corpus of a previous session, which is imported in the corpus when it must be used
+        if (Directory.Exists(MergedCorpusDirectory))
         {
-            arguments.Add(previousCorpus);
+            Directory.Delete(MergedCorpusDirectory, recursive: true);
         }
 
-        Log("Merging the corpus");
-        var result = await ChildProcess.RunAsync(_libFuzzer, arguments, GetHarnessEnvironment(saveFindings: true), LogsDirectory / "merge.log", duration, isolateProcessGroup: true, CancellationToken.None).ConfigureAwait(false);
-        if (result.ExitCode is 0)
-            return;
+        Directory.CreateDirectory(MergedCorpusDirectory);
 
-        Log($"Cannot merge the corpus (exit code: {result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "(timeout)"}), keeping all the inputs");
-        foreach (var directory in new[] { CorpusDirectory, _previousCorpus })
+        Log("Minimizing the corpus");
+        List<string> arguments = ["cmin", .. GetTargetArguments(), .. GetInstrumentationArguments(), "--output", MergedCorpusDirectory, CorpusDirectory];
+        var result = await RunDotnetFuzzAsync(arguments, GetHarnessEnvironment(saveFindings: true), LogsDirectory / "cmin.log", duration).ConfigureAwait(false);
+        if (result.ExitCode is not 0)
         {
-            if (directory is null)
-                continue;
-
-            foreach (var file in Directory.EnumerateFiles(directory.Value))
+            Log($"Cannot minimize the corpus (exit code: {FormatExitCode(result)}), keeping all the inputs");
+            foreach (var file in Directory.EnumerateFiles(CorpusDirectory))
             {
                 File.Copy(file, MergedCorpusDirectory / Path.GetFileName(file), overwrite: true);
             }
+        }
+
+        if (File.Exists(_output / FuzzerStateFileName))
+        {
+            File.Copy(_output / FuzzerStateFileName, MergedCorpusDirectory / FuzzerStateFileName, overwrite: true);
         }
     }
 
@@ -228,7 +263,7 @@ internal sealed class Campaign
         var signature = findingDirectory.Name;
         foreach (var input in FindingStore.GetInputs(findingDirectory).ToList())
         {
-            var result = await ChildProcess.RunHarnessAsync(["repro", "--json", input], timeout, cancellationToken).ConfigureAwait(false);
+            var result = await ChildProcess.RunHarnessAsync(["repro", "--json", input], environment: null, timeout, cancellationToken).ConfigureAwait(false);
             if (GetReproducedSignatures(result.Output).Contains(signature))
                 return true;
 
@@ -265,8 +300,8 @@ internal sealed class Campaign
     }
 
     /// <summary>
-    /// Ask libFuzzer to minimize the smallest input of each finding: the harness throws for this finding only, so libFuzzer considers the input as a crash.
-    /// The crashes and the timeouts are not minimized, as libFuzzer does not consider the death of the harness process as a crash.
+    /// Ask the fuzzer to minimize the smallest input of each finding: the harness throws for this finding only, so the fuzzer considers the input as a crash.
+    /// The crashes and the timeouts are not minimized, as each attempt would restart the process, or wait for the timeout.
     /// </summary>
     private async Task MinimizeFindingsAsync(TimeSpan duration)
     {
@@ -288,14 +323,14 @@ internal sealed class Campaign
             var signature = findingDirectory.Name;
             var minimized = findingDirectory / FindingStore.MinimizedInputFileName;
             var seconds = (int)Math.Min(120, remaining.TotalSeconds);
-            List<string> arguments = ["-minimize_crash=1", $"-max_total_time={seconds}", $"-exact_artifact_path={minimized}", .. GetCommonArguments(), $"-artifact_prefix={StateDirectory / "minimize"}-", .. GetHarnessArguments(), input];
+            List<string> arguments = ["minimize", .. GetTargetArguments(), "--max-time", $"{seconds.ToString(CultureInfo.InvariantCulture)}s", "--output", minimized, input];
             var environment = GetHarnessEnvironment(saveFindings: false);
             environment[FuzzEnvironment.TargetSignatureVariable] = signature;
 
             Log($"Minimizing {signature}");
-            await ChildProcess.RunAsync(_libFuzzer, arguments, environment, LogsDirectory / $"minimize-{signature}.log", TimeSpan.FromSeconds(seconds + 120), isolateProcessGroup: true, CancellationToken.None).ConfigureAwait(false);
+            await RunDotnetFuzzAsync(arguments, environment, LogsDirectory / $"minimize-{signature}.log", TimeSpan.FromSeconds(seconds + 120)).ConfigureAwait(false);
 
-            // libFuzzer keeps the inputs that crash, so make sure the minimized input reproduces the same finding
+            // Make sure the minimized input reproduces the finding in another process
             if (File.Exists(minimized))
             {
                 var findings = await engine.RunAsync(Triage.ReadInput(minimized)).ConfigureAwait(false);
@@ -336,23 +371,27 @@ internal sealed class Campaign
         return Enum.TryParse<FindingKind>(document.RootElement.GetProperty("kind").GetString(), ignoreCase: false, out var kind) ? kind : null;
     }
 
-    private IEnumerable<string> GetCommonArguments()
+    /// <summary>Run the <c>dotnet fuzz</c> tool of the tool manifest of the repository, which is found from the current directory.</summary>
+    private static Task<ChildProcessResult> RunDotnetFuzzAsync(IEnumerable<string> arguments, IReadOnlyDictionary<string, string?> environment, FullPath logFile, TimeSpan timeout)
     {
-        yield return $"-timeout={_timeoutSeconds}";
-        yield return $"-max_len={MaxInputLength}";
-        yield return $"-dict={DictionaryPath}";
+        return ChildProcess.RunAsync("dotnet", ["fuzz", .. arguments], environment, logFile, timeout, CancellationToken.None);
     }
 
-    private static IEnumerable<string> GetHarnessArguments()
+    private IEnumerable<string> GetTargetArguments()
     {
-        // libfuzzer-dotnet starts the harness with "<target_path> <target_arg>", so the harness must be a single file
-        var (fileName, arguments) = ChildProcess.GetHarnessCommand();
-        yield return $"--target_path={fileName}";
-        if (arguments.Length > 0)
-        {
-            yield return $"--target_arg={arguments[0]}";
-        }
+        return
+        [
+            "--assembly", typeof(AnalyzerFuzzTargets).Assembly.Location,
+            "--target", AnalyzerFuzzTargets.Name,
+            "--timeout", $"{_timeoutSeconds.ToString(CultureInfo.InvariantCulture)}s",
+
+            // Roslyn allocates a lot, without keeping the memory, so only the memory limit of the process matters
+            "--malloc-limit", "0",
+        ];
     }
+
+    // Only the analyzers are instrumented, so the coverage that guides the fuzzer is the one of the rules, not the one of the harness
+    private static IEnumerable<string> GetInstrumentationArguments() => ["--exclude", "Meziantou.Analyzer.Fuzz", "--exclude", "Meziantou.Analyzer.Annotations"];
 
     private Dictionary<string, string?> GetHarnessEnvironment(bool saveFindings)
     {
@@ -360,22 +399,10 @@ internal sealed class Campaign
         {
             [FuzzEnvironment.FindingsDirectoryVariable] = saveFindings ? FindingsDirectory : null,
             [FuzzEnvironment.SuppressedComponentsFileVariable] = SuppressedComponentsFile,
-
-            // Turn the inputs that make an analyzer allocate without limit into OutOfMemoryException,
-            // instead of letting the operating system kill the process (4 GB)
-            ["DOTNET_GCHeapHardLimit"] = "0x100000000",
         };
     }
 
-    private static FullPath CopyCurrentInput(FullPath currentInputFile, FullPath destination)
-    {
-        if (File.Exists(currentInputFile))
-        {
-            File.Copy(currentInputFile, destination, overwrite: true);
-        }
-
-        return destination;
-    }
+    private static string FormatExitCode(ChildProcessResult result) => result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "(timeout)";
 
     private static void Log(string message) => Console.WriteLine($"[{DateTimeOffset.UtcNow:HH:mm:ss}] {message}");
 }

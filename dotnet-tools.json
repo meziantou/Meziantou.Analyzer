@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "meziantou.fuzztesting.tool": {
+      "version": "1.0.4",
+      "commands": [
+        "dotnet-fuzz"
+      ],
+      "rollForward": false
+    }
+  }
+}

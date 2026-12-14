@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Text;
 
 namespace Meziantou.Analyzer.Fuzz;
@@ -9,14 +8,14 @@ internal static class ChildProcess
     /// <summary>
     /// Run the harness in a new process, so a stack overflow or a hang does not stop the current process.
     /// </summary>
-    public static Task<ChildProcessResult> RunHarnessAsync(IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    public static Task<ChildProcessResult> RunHarnessAsync(IEnumerable<string> arguments, IReadOnlyDictionary<string, string?>? environment, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var (fileName, prefix) = GetHarnessCommand();
-        return RunAsync(fileName, [.. prefix, .. arguments], environment: null, outputFile: null, timeout, isolateProcessGroup: false, cancellationToken);
+        return RunAsync(fileName, [.. prefix, .. arguments], environment, outputFile: null, timeout, cancellationToken);
     }
 
     /// <summary>The command that starts the harness: the dotnet host and the harness assembly, or the apphost.</summary>
-    public static (string FileName, string[] Arguments) GetHarnessCommand()
+    private static (string FileName, string[] Arguments) GetHarnessCommand()
     {
         var processPath = Environment.ProcessPath!;
         if (string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase))
@@ -28,25 +27,14 @@ internal static class ChildProcess
     /// <summary>
     /// Run a process until it exits or the timeout expires, then kill what remains of it.
     /// </summary>
-    /// <param name="isolateProcessGroup">
-    /// Start the process in a new process group (Linux only), and kill the whole group when the process exits. libFuzzer does not stop the harness
-    /// when an input times out, so the harness keeps running the input forever, and keeps the redirected output open, after libFuzzer exits.
-    /// </param>
-    public static async Task<ChildProcessResult> RunAsync(string fileName, IEnumerable<string> arguments, IReadOnlyDictionary<string, string?>? environment, string? outputFile, TimeSpan timeout, bool isolateProcessGroup, CancellationToken cancellationToken)
+    public static async Task<ChildProcessResult> RunAsync(string fileName, IEnumerable<string> arguments, IReadOnlyDictionary<string, string?>? environment, string? outputFile, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo(isolateProcessGroup ? "setsid" : fileName)
+        var startInfo = new ProcessStartInfo(fileName)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-
-        if (isolateProcessGroup)
-        {
-            // setsid does not fork, as the processes started by .NET are not process group leaders,
-            // so the id of the process is the id of the new process group
-            startInfo.ArgumentList.Add(fileName);
-        }
 
         foreach (var argument in arguments)
         {
@@ -72,7 +60,7 @@ internal static class ChildProcess
 
             lock (outputLock)
             {
-                // Only the beginning and the end of the output of libFuzzer matter, so the output in memory is bounded
+                // Only the beginning and the end of the output of the fuzzer matter, so the output in memory is bounded
                 if (output.Length < 1_000_000)
                 {
                     output.AppendLine(e.Data);
@@ -102,14 +90,7 @@ internal static class ChildProcess
         }
         finally
         {
-            if (isolateProcessGroup)
-            {
-                KillProcessGroup(process.Id);
-            }
-            else
-            {
-                KillProcessTree(process);
-            }
+            KillProcessTree(process);
         }
 
         // The redirected output ends when all the processes that inherited it exit
@@ -127,7 +108,7 @@ internal static class ChildProcess
         }
     }
 
-    public static void KillProcessTree(Process process)
+    private static void KillProcessTree(Process process)
     {
         try
         {
@@ -137,16 +118,5 @@ internal static class ChildProcess
         {
             // The process already exited
         }
-    }
-
-    private static void KillProcessGroup(int processGroupId)
-    {
-        // A negative id sends the signal to all the processes of the group
-        var startInfo = new ProcessStartInfo("kill") { UseShellExecute = false };
-        startInfo.ArgumentList.Add("-KILL");
-        startInfo.ArgumentList.Add("--");
-        startInfo.ArgumentList.Add((-processGroupId).ToString(CultureInfo.InvariantCulture));
-        using var process = Process.Start(startInfo)!;
-        process.WaitForExit();
     }
 }

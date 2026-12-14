@@ -1,8 +1,8 @@
 # Fuzz tests
 
-The fuzz tests run all the analyzers and the code fixers on C# code that [libFuzzer](https://llvm.org/docs/LibFuzzer.html) mutates,
-starting from the code snippets of the tests. [SharpFuzz](https://github.com/Metalnem/sharpfuzz) instruments `Meziantou.Analyzer.dll`
-and `Meziantou.Analyzer.CodeFixers.dll`, so libFuzzer keeps the mutations that execute new branches of the rules.
+The fuzz tests run all the analyzers and the code fixers on C# code that [Meziantou.FuzzTesting](https://github.com/meziantou/Meziantou.FuzzTesting) mutates,
+starting from the code snippets of the tests. It instruments `Meziantou.Analyzer.dll` and `Meziantou.Analyzer.CodeFixers.dll`,
+so the fuzzer keeps the mutations that execute new branches of the rules.
 
 The harness reports these defects:
 
@@ -13,7 +13,7 @@ The harness reports these defects:
 | `CodeFixBreaksCode` | The input compiles without errors, but a code fix introduces compiler errors |
 | `CodeFixDoesNotChangeCode` | A code fixer registers a code fix that does not change the code |
 | `Crash` | The process crashes, e.g. on a stack overflow |
-| `Timeout` | An analyzer or a code fixer does not complete within 60 seconds (twice the libFuzzer timeout) |
+| `Timeout` | An analyzer or a code fixer does not complete within 60 seconds (twice the timeout of the fuzzer) |
 
 The fuzzer also finds bugs of the compiler. They cannot be fixed in this repository, so they are added as draft items to a
 [GitHub project](https://github.com/users/meziantou/projects/6) instead of issues, to be reported to Roslyn later:
@@ -46,10 +46,10 @@ assemblies of the harness, the libraries referenced by the project file (Entity 
 generators of the .NET SDK.
 
 Each defect has a signature, computed from its kind, the analyzer or the code fixer, the exception, and the frames of the analyzer (or of Roslyn).
-The findings are saved in `findings/<signature>/`: the smallest inputs that reproduce them (`input-*.cs`), the input minimized by libFuzzer
+The findings are saved in `findings/<signature>/`: the smallest inputs that reproduce them (`input-*.cs`), the input minimized by the fuzzer
 (`minimized.cs`), and the details of the finding produced by each input (`input-*.json`, `minimized.json`, and `finding.json` for the first one).
 
-A libFuzzer worker runs many inputs in the same process, so a finding can depend on what the previous inputs left in the process, such as
+A worker of the fuzzer runs many inputs in the same process, so a finding can depend on what the previous inputs left in the process, such as
 the shared state of Roslyn, instead of on the input alone. These findings do not reproduce, and are not defects of the rules. So, after fuzzing,
 the inputs of each finding are replayed with `repro`, each one in a new process, the smallest first, until one of them reproduces the finding.
 The inputs that do not reproduce it are renamed to `not-reproduced-*.cs` (and `not-reproduced-*.json`): they are kept for the investigation,
@@ -90,28 +90,28 @@ dotnet run --project tests/Meziantou.Analyzer.Fuzz --configuration Release -- re
 A folder runs all its files, for instance the corpus of a run or the snippets of the tests:
 
 ```shell
-dotnet run --project tests/Meziantou.Analyzer.Fuzz --configuration Release -- corpus --tests tests/Meziantou.Analyzer.Test --output artifacts/fuzz-seeds --dictionary artifacts/fuzz-seeds/csharp.dict
+dotnet run --project tests/Meziantou.Analyzer.Fuzz --configuration Release -- corpus --tests tests/Meziantou.Analyzer.Test --output artifacts/fuzz-seeds
 dotnet run --project tests/Meziantou.Analyzer.Fuzz --configuration Release -- repro artifacts/fuzz-seeds
 ```
 
 ## Fuzzing locally
 
-libFuzzer requires Linux, or WSL on Windows. Install SharpFuzz and [libfuzzer-dotnet](https://github.com/Metalnem/libfuzzer-dotnet/releases), then run:
+The fuzzer runs on Linux, macOS, and Windows. The script restores the `dotnet fuzz` tool from the [tool manifest](../../dotnet-tools.json) of the repository:
 
 ```shell
-dotnet tool install --global SharpFuzz.CommandLine
-pwsh tests/Meziantou.Analyzer.Fuzz/eng/run.ps1 -LibFuzzer ./libfuzzer-dotnet-ubuntu -DurationMinutes 30
+pwsh tests/Meziantou.Analyzer.Fuzz/eng/run.ps1 -DurationMinutes 30
 ```
 
-The script publishes the harness to `artifacts/fuzz/bin`, instruments the analyzers, and starts the campaign:
+The script publishes the harness to `artifacts/fuzz/bin`, and starts the campaign:
 
-1. One libFuzzer worker per core, sharing the corpus. Each worker starts with a part of the snippets of the tests.
-2. The analyzers save their findings without stopping libFuzzer. When an input crashes the process or does not complete, libFuzzer stops,
-   the campaign finds the responsible analyzer or code fixer by replaying the input with groups of them, disables it, and restarts the worker.
-3. The corpus is merged in `artifacts/fuzz/corpus-merged`, to pass to the next campaign with `-PreviousCorpus`.
+1. `dotnet fuzz run` starts one worker per core, sharing the corpus. Each worker first runs all the snippets of the tests and the previous corpus,
+   which takes a few minutes, so a short campaign does not mutate anything.
+2. The harness saves its findings without stopping the fuzzer. When an input crashes the process or does not complete, the fuzzer restarts the worker.
+   Meanwhile, the campaign finds the responsible analyzer or code fixer by replaying the input with groups of them, and disables it for the workers
+   that start afterwards. These inputs are in `artifacts/fuzz/killers`.
+3. The corpus is minimized in `artifacts/fuzz/corpus-merged`, to pass to the next campaign with `-PreviousCorpus`.
 4. The inputs of the findings are replayed in new processes, and the ones that do not reproduce their finding are set aside.
-5. libFuzzer minimizes the input of each finding, except the crashes and the timeouts. This only works on x64: libfuzzer-dotnet reports
-   the findings with `__builtin_trap()`, which raises `SIGTRAP` on Arm64, and libFuzzer does not handle this signal.
+5. `dotnet fuzz minimize` minimizes the input of each finding, except the crashes and the timeouts.
 
 `pwsh tests/Meziantou.Analyzer.Fuzz/eng/report.ps1 -FindingsDirectory artifacts/fuzz/findings -DryRun` prints the issues without creating them.
 With `-Repository meziantou/Meziantou.Analyzer -CommitSha <commit>`, it also skips the findings that are already known, as the weekly run does.

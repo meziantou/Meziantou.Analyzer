@@ -6,7 +6,7 @@ using Meziantou.Framework;
 namespace Meziantou.Analyzer.Fuzz;
 
 /// <summary>
-/// Run the analyzers and the code fixers on files without libFuzzer, to reproduce a finding on any OS.
+/// Run the analyzers and the code fixers on files without the fuzzer, to reproduce a finding on any OS.
 /// </summary>
 internal static class ReproCommand
 {
@@ -77,7 +77,7 @@ internal static class ReproCommand
         var fullPath = FullPath.FromPath(path);
         if (Directory.Exists(fullPath))
         {
-            // libFuzzer names the inputs of the corpus after their hash, without extension
+            // The fuzzer names the inputs of the corpus after their hash, without extension
             return Directory.EnumerateFiles(fullPath, "*", SearchOption.AllDirectories)
                 .Order(StringComparer.Ordinal)
                 .Select(FullPath.FromPath);

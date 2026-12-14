@@ -3,7 +3,7 @@ using Meziantou.Framework;
 namespace Meziantou.Analyzer.Fuzz;
 
 /// <summary>
-/// The environment variables that configure the harness. libFuzzer starts the harness with a single argument,
+/// The environment variables that configure the harness. The fuzzer loads the harness in its own process,
 /// so the settings of the fuzzing session cannot be passed on the command line.
 /// </summary>
 internal static class FuzzEnvironment
@@ -14,11 +14,11 @@ internal static class FuzzEnvironment
     /// <summary>A file listing the full names of the analyzers and code fixers not to run, one per line, such as the ones that already crashed the process.</summary>
     public const string SuppressedComponentsFileVariable = "FUZZ_SUPPRESSED_FILE";
 
-    /// <summary>When set, the harness throws for the finding with this signature, so libFuzzer can minimize its input, and saves nothing.</summary>
+    /// <summary>When set, the harness throws for the finding with this signature, so the fuzzer can minimize its input, and saves nothing.</summary>
     public const string TargetSignatureVariable = "FUZZ_TARGET_SIGNATURE";
 
-    /// <summary>The file where the harness writes each input before running it, as libFuzzer does not save the input that kills the harness process.</summary>
-    public const string CurrentInputFileVariable = "FUZZ_CURRENT_INPUT_FILE";
+    /// <summary>The folder where the harness writes each input while it runs, see <see cref="RunningInput"/>.</summary>
+    public const string RunningInputsDirectoryVariable = "FUZZ_RUNNING_INPUTS_DIR";
 
     public static FullPath? FindingsDirectory => GetPath(FindingsDirectoryVariable);
 
@@ -26,11 +26,13 @@ internal static class FuzzEnvironment
 
     public static string? TargetSignature => GetString(TargetSignatureVariable);
 
-    public static FullPath? CurrentInputFile => GetPath(CurrentInputFileVariable);
+    public static FullPath? RunningInputsDirectory => GetPath(RunningInputsDirectoryVariable);
 
-    public static IReadOnlySet<string> GetSuppressedComponents()
+    public static IReadOnlySet<string> GetSuppressedComponents() => ReadSuppressedComponents(SuppressedComponentsFile);
+
+    public static IReadOnlySet<string> ReadSuppressedComponents(FullPath? suppressedComponentsFile)
     {
-        if (SuppressedComponentsFile is not { } path || !File.Exists(path))
+        if (suppressedComponentsFile is not { } path || !File.Exists(path))
             return new HashSet<string>(StringComparer.Ordinal);
 
         return File.ReadAllLines(path).Select(line => line.Trim()).Where(line => line.Length > 0).ToHashSet(StringComparer.Ordinal);

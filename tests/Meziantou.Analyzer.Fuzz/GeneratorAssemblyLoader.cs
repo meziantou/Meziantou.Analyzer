@@ -10,6 +10,9 @@ namespace Meziantou.Analyzer.Fuzz;
 /// </summary>
 internal sealed class GeneratorAssemblyLoader : IAnalyzerAssemblyLoader
 {
+    // The fuzzer does not load the harness, and the Roslyn assemblies it uses, in the default context
+    private static readonly AssemblyLoadContext HarnessContext = AssemblyLoadContext.GetLoadContext(typeof(GeneratorAssemblyLoader).Assembly)!;
+
     private readonly Dictionary<string, string> _pathsBySimpleName = new(StringComparer.OrdinalIgnoreCase);
     private readonly AssemblyLoadContext _context;
 
@@ -33,5 +36,5 @@ internal sealed class GeneratorAssemblyLoader : IAnalyzerAssemblyLoader
     private Assembly? Resolve(AssemblyLoadContext context, AssemblyName assemblyName) =>
         assemblyName.Name is { } simpleName && _pathsBySimpleName.TryGetValue(simpleName, out var path)
             ? context.LoadFromAssemblyPath(path)
-            : null;
+            : HarnessContext.LoadFromAssemblyName(assemblyName);
 }

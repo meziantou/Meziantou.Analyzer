@@ -1,6 +1,6 @@
 namespace Meziantou.Analyzer.Fuzz;
 
-/// <summary>Report a finding to libFuzzer as a crash, so libFuzzer can minimize its input.</summary>
+/// <summary>Report a finding to the fuzzer as a crash, so the fuzzer can minimize its input.</summary>
 internal sealed class FuzzFindingException : Exception
 {
     public FuzzFindingException()

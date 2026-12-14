@@ -3,15 +3,14 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- This project runs the analyzers, it is not an analyzer -->
     <EnforceExtendedAnalyzerRules>false</EnforceExtendedAnalyzerRules>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Meziantou.Framework.FullPath" Version="3.0.20" />
+    <PackageReference Include="Meziantou.FuzzTesting.Abstractions" Version="1.0.4" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
-    <PackageReference Include="SharpFuzz" Version="2.3.0" />
   </ItemGroup>
 
   <!-- The fuzzed code is compiled against the assemblies of the application, so the libraries the rules know about must be in the output folder.
