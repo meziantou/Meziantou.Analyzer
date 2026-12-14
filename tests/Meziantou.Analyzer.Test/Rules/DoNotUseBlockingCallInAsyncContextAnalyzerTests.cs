@@ -5425,6 +5425,153 @@ public sealed class DoNotUseBlockingCallInAsyncContextAnalyzerTests
     }
 
     [Fact]
+    public Task Async_Overload_IncompatibleReturnType_NoCodeFix()
+    {
+        var code = """
+            using System.Threading.Tasks;
+            class Test
+            {
+                async Task<int> A()
+                {
+                    return await EqualsAsync().ConfigureAwait({|MA0042:Equals()|});
+                }
+
+                bool Equals() => throw null;
+                Task<int> EqualsAsync() => throw null;
+            }
+            """;
+
+        var test = new CodeFixTest();
+        test.TestCode = code;
+        test.FixedCode = code;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Async_Overload_IncompatibleReturnType_UsedLater_NoCodeFix()
+    {
+        var code = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            class Test
+            {
+                public async Task A()
+                {
+                    var items = {|MA0042:Get()|};
+                    items.Add(1);
+                }
+
+                List<int> Get() => throw null;
+                Task<IReadOnlyList<int>> GetAsync() => throw null;
+            }
+            """;
+
+        var test = new CodeFixTest();
+        test.TestCode = code;
+        test.FixedCode = code;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Async_Overload_NoResult_ReturnValueUsed_NoCodeFix()
+    {
+        var code = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            class Test
+            {
+                public async Task A()
+                {
+                    var items = {|MA0042:Get()|};
+                }
+
+                List<int> Get() => throw null;
+                Task GetAsync() => throw null;
+            }
+            """;
+
+        var test = new CodeFixTest();
+        test.TestCode = code;
+        test.FixedCode = code;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Async_Overload_DifferentReturnType_Compatible()
+    {
+        var test = new CodeFixTest();
+        test.TestCode = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            class Test
+            {
+                public async Task A()
+                {
+                    IEnumerable<int> items = {|MA0042:Get()|};
+                }
+
+                List<int> Get() => throw null;
+                Task<IReadOnlyList<int>> GetAsync() => throw null;
+            }
+            """;
+        test.FixedCode = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            class Test
+            {
+                public async Task A()
+                {
+                    IEnumerable<int> items = await GetAsync();
+                }
+
+                List<int> Get() => throw null;
+                Task<IReadOnlyList<int>> GetAsync() => throw null;
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task Async_Overload_DifferentReturnType_ResultNotUsed()
+    {
+        var test = new CodeFixTest();
+        test.TestCode = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            class Test
+            {
+                public async Task A()
+                {
+                    {|MA0042:Get()|};
+                }
+
+                List<int> Get() => throw null;
+                Task<IReadOnlyList<int>> GetAsync() => throw null;
+            }
+            """;
+        test.FixedCode = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            class Test
+            {
+                public async Task A()
+                {
+                    await GetAsync();
+                }
+
+                List<int> Get() => throw null;
+                Task<IReadOnlyList<int>> GetAsync() => throw null;
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task Async_Overload_ConditionalAccess_NoCodeFix()
     {
         var code = """

@@ -137,13 +137,19 @@ internal static class AsyncFunctionConverter
 
         foreach (var documentId in documentIds)
         {
-            var errorCount = await GetErrorCountAsync(document.Project.Solution.GetDocument(documentId), cancellationToken).ConfigureAwait(false);
-            var fixedErrorCount = await GetErrorCountAsync(fixedDocument.Project.Solution.GetDocument(documentId), cancellationToken).ConfigureAwait(false);
-            if (fixedErrorCount > errorCount)
+            if (await HasNewErrorsAsync(document.Project.Solution.GetDocument(documentId), fixedDocument.Project.Solution.GetDocument(documentId), cancellationToken).ConfigureAwait(false))
                 return false;
         }
 
         return true;
+    }
+
+    /// <summary>Indicates whether the fixed document has more compiler errors than the original document.</summary>
+    public static async Task<bool> HasNewErrorsAsync(Document? document, Document? fixedDocument, CancellationToken cancellationToken)
+    {
+        var errorCount = await GetErrorCountAsync(document, cancellationToken).ConfigureAwait(false);
+        var fixedErrorCount = await GetErrorCountAsync(fixedDocument, cancellationToken).ConfigureAwait(false);
+        return fixedErrorCount > errorCount;
     }
 
     private static async Task<int> GetErrorCountAsync(Document? document, CancellationToken cancellationToken)

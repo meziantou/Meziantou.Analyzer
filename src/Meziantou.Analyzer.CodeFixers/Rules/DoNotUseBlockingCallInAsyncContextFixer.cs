@@ -72,15 +72,19 @@ public sealed class DoNotUseBlockingCallInAsyncContextFixer : CodeFixProvider
 
                     // The overload may not be callable with the same arguments: Write() => Write(CancellationToken), or A(in value) => AAsync(int value).
                     // The extension method of a namespace that is not imported yet cannot be bound before the using directive is added.
+                    var canIntroduceErrors = true;
                     if (namespaceToImport is null)
                     {
                         var renamedInvocation = CreateRenamedInvocation(SyntaxGenerator.GetGenerator(context.Document), semanticModel, overloadInvocation, methodName);
                         var renamedMethod = semanticModel.GetSpeculativeSymbolInfo(overloadInvocation.SpanStart, renamedInvocation, SpeculativeBindingOption.BindAsExpression).Symbol;
-                        if (renamedMethod is not IMethodSymbol { ReturnsVoid: false } || renamedMethod.IsEqualTo(semanticModel.GetSymbolInfo(overloadInvocation, context.CancellationToken).Symbol))
+                        var currentMethod = semanticModel.GetSymbolInfo(overloadInvocation, context.CancellationToken).Symbol as IMethodSymbol;
+                        if (renamedMethod is not IMethodSymbol { ReturnsVoid: false } asyncMethod || asyncMethod.IsEqualTo(currentMethod))
                             return;
+
+                        canIntroduceErrors = overloadInvocation.Parent is not ExpressionStatementSyntax && !IsTaskOf(asyncMethod.ReturnType, currentMethod?.ReturnType, semanticModel.Compilation);
                     }
 
-                    await RegisterCodeFixAsync(context, overloadInvocation, $"Use '{methodName}'", "Overload", editor => ReplaceWithMethodName(editor, overloadInvocation, methodName, namespaceToImport)).ConfigureAwait(false);
+                    await RegisterCodeFixAsync(context, overloadInvocation, $"Use '{methodName}'", "Overload", editor => ReplaceWithMethodName(editor, overloadInvocation, methodName, namespaceToImport), canIntroduceErrors).ConfigureAwait(false);
                     break;
                 }
 
@@ -96,8 +100,9 @@ public sealed class DoNotUseBlockingCallInAsyncContextFixer : CodeFixProvider
     /// <summary>
     /// Registers a code fix that replaces the blocking call by an await expression. The enclosing function must be async,
     /// and making it async can break the code, so the fix is computed upfront and only registered when the code still compiles.
+    /// When the function is already async, the fix is only validated when <paramref name="canIntroduceErrors"/> is set, as computing the errors is expensive.
     /// </summary>
-    private static async Task RegisterCodeFixAsync(CodeFixContext context, SyntaxNode nodeToFix, string title, string equivalenceKey, Action<DocumentEditor> fix)
+    private static async Task RegisterCodeFixAsync(CodeFixContext context, SyntaxNode nodeToFix, string title, string equivalenceKey, Action<DocumentEditor> fix, bool canIntroduceErrors = false)
     {
         var document = context.Document;
         if (!AsyncFunctionConverter.TryGetEnclosingFunction(nodeToFix, out var function))
@@ -105,17 +110,39 @@ public sealed class DoNotUseBlockingCallInAsyncContextFixer : CodeFixProvider
 
         if (function is null || AsyncFunctionConverter.IsAsync(function))
         {
+            if (canIntroduceErrors)
+            {
+                var candidateDocument = await FixAndReduceAsync(function: null).ConfigureAwait(false);
+                if (await AsyncFunctionConverter.HasNewErrorsAsync(document, candidateDocument, context.CancellationToken).ConfigureAwait(false))
+                    return;
+            }
+
             context.RegisterCodeFix(CodeAction.Create(title, ct => FixAsync(document, nodeToFix, function: null, fix, ct), equivalenceKey), context.Diagnostics);
             return;
         }
 
-        // The await expressions are parenthesized, and the parentheses are only removed by the simplifier: (await task);
-        var fixedDocument = await FixAsync(document, nodeToFix, function, fix, context.CancellationToken).ConfigureAwait(false);
-        fixedDocument = await Simplifier.ReduceAsync(fixedDocument, Simplifier.Annotation, cancellationToken: context.CancellationToken).ConfigureAwait(false);
+        var fixedDocument = await FixAndReduceAsync(function).ConfigureAwait(false);
         if (!await AsyncFunctionConverter.IsValidAsync(document, fixedDocument, function, context.CancellationToken).ConfigureAwait(false))
             return;
 
         context.RegisterCodeFix(CodeAction.Create(title, _ => Task.FromResult(fixedDocument), equivalenceKey), context.Diagnostics);
+
+        // The await expressions are parenthesized, and the parentheses are only removed by the simplifier: (await task);
+        async Task<Document> FixAndReduceAsync(SyntaxNode? function)
+        {
+            var newDocument = await FixAsync(document, nodeToFix, function, fix, context.CancellationToken).ConfigureAwait(false);
+            return await Simplifier.ReduceAsync(newDocument, Simplifier.Annotation, cancellationToken: context.CancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Indicates whether the type is <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c>, where <c>T</c> is <paramref name="resultType"/>.</summary>
+    private static bool IsTaskOf(ITypeSymbol type, ITypeSymbol? resultType, Compilation compilation)
+    {
+        return type is INamedTypeSymbol { TypeArguments: [var typeArgument] }
+            && typeArgument.IsEqualTo(resultType)
+            && type.OriginalDefinition.IsEqualToAny(
+                compilation.GetTypeByMetadataName("System.Threading.Tasks.Task`1"),
+                compilation.GetTypeByMetadataName("System.Threading.Tasks.ValueTask`1"));
     }
 
     private static async Task<Document> FixAsync(Document document, SyntaxNode nodeToFix, SyntaxNode? function, Action<DocumentEditor> fix, CancellationToken cancellationToken)
