@@ -23,10 +23,6 @@ concurrency:
 env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
   DOTNET_NOLOGO: true
-  SHARPFUZZ_VERSION: 2.3.0
-  # https://github.com/Metalnem/libfuzzer-dotnet/releases
-  LIBFUZZER_DOTNET_URL: https://github.com/Metalnem/libfuzzer-dotnet/releases/download/v2025.05.02.0904/libfuzzer-dotnet-ubuntu
-  LIBFUZZER_DOTNET_SHA256: c2c2a90d94c409a4af339a0d4f244e0442c5a5d249be0f1252ba07871f285958
 
 defaults:
   run:
@@ -44,21 +40,6 @@ jobs:
     steps:
     - uses: actions/checkout@v7.0.1
     - uses: actions/setup-dotnet@v6.1.0
-
-    - name: Install SharpFuzz and libfuzzer-dotnet
-      run: |
-        dotnet tool install --global SharpFuzz.CommandLine --version $env:SHARPFUZZ_VERSION
-
-        $libFuzzer = Join-Path $env:RUNNER_TEMP "libfuzzer-dotnet"
-        Invoke-WebRequest $env:LIBFUZZER_DOTNET_URL -OutFile $libFuzzer
-        $hash = (Get-FileHash $libFuzzer -Algorithm SHA256).Hash
-        if ($hash -ne $env:LIBFUZZER_DOTNET_SHA256) {
-          Write-Error "Unexpected SHA-256 of libfuzzer-dotnet: $hash"
-          exit 1
-        }
-
-        chmod +x $libFuzzer
-        "LIBFUZZER=$libFuzzer" >> $env:GITHUB_ENV
 
     - name: Download the corpus of the previous run
       env:
@@ -80,7 +61,7 @@ jobs:
     - name: Fuzz
       env:
         DURATION_MINUTES: ${{ inputs.duration-minutes || 240 }}
-      run: ./tests/Meziantou.Analyzer.Fuzz/eng/run.ps1 -LibFuzzer $env:LIBFUZZER -DurationMinutes $env:DURATION_MINUTES -OutputDirectory artifacts/fuzz -PreviousCorpus $env:PREVIOUS_CORPUS
+      run: ./tests/Meziantou.Analyzer.Fuzz/eng/run.ps1 -DurationMinutes $env:DURATION_MINUTES -OutputDirectory artifacts/fuzz -PreviousCorpus $env:PREVIOUS_CORPUS
 
     - uses: actions/upload-artifact@v7.0.2
       if: always()
@@ -104,7 +85,8 @@ jobs:
         name: fuzz-logs
         path: |
           artifacts/fuzz/logs
-          artifacts/fuzz/artifacts
+          artifacts/fuzz/crashes
+          artifacts/fuzz/killers
           artifacts/fuzz/state/suppressed.txt
         if-no-files-found: ignore
         retention-days: 14

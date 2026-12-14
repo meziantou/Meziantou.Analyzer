@@ -78,7 +78,7 @@ internal sealed class AnalysisEngine(ComponentFilter filter, int maxFixedDiagnos
         var options = new CompilationWithAnalyzersOptions(
             new AnalyzerOptions([]),
             onAnalyzerException: (exception, analyzer, _) => exceptions.Enqueue((analyzer, exception)),
-            concurrentAnalysis: false, // Keep the coverage deterministic, so libFuzzer can tell which mutations are interesting
+            concurrentAnalysis: false, // Keep the coverage deterministic, so the fuzzer can tell which mutations are interesting
             logAnalyzerExecutionTime: false,
             reportSuppressedDiagnostics: false);
 

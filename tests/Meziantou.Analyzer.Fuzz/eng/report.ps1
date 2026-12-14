@@ -180,7 +180,7 @@ $findings = @(Get-ChildItem $FindingsDirectory -Directory | ForEach-Object {
             $minimized = Join-Path $_.FullName "minimized.cs"
             $inputFile = if (Test-Path $minimized) { Get-Item $minimized } else { Get-ChildItem $_.FullName -Filter "input-*.cs" | Sort-Object Length, Name | Select-Object -First 1 }
             if (-not $inputFile -and (Get-ChildItem $_.FullName -Filter "not-reproduced-*.cs")) {
-                # The finding depends on the inputs that the libFuzzer worker ran before, not on the input alone
+                # The finding depends on the inputs that the worker of the fuzzer ran before, not on the input alone
                 Write-Host "Skipping $($_.Name): none of its inputs reproduces it in a new process"
             }
             elseif ($inputFile) {

@@ -24,8 +24,6 @@ internal static class Components
         "Meziantou.Analyzer.CodeFixers",
         "Meziantou.Analyzer.Fuzz",
         "Meziantou.Framework.FullPath",
-        "SharpFuzz",
-        "SharpFuzz.Common",
     };
 
     /// <summary>The analyzers and the diagnostic suppressors.</summary>
@@ -135,12 +133,17 @@ internal static class Components
 
     private static ImmutableArray<MetadataReference> CreateMetadataReferences()
     {
-        var paths = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        // The fuzzer loads the harness in its own process, whose trusted assemblies are the ones of the frameworks and of the fuzzer,
+        // so the libraries come from the folder of the harness. This gives the same references as when the harness is the application.
+        var trustedAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        var harnessAssemblies = Directory.EnumerateFiles(Path.GetDirectoryName(typeof(Components).Assembly.Location)!, "*.dll");
+        var paths = trustedAssemblies.Concat(harnessAssemblies).DistinctBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
         return
         [
             .. paths
                 .Where(path => Path.GetFileNameWithoutExtension(path) is var name
                     && !ExcludedReferences.Contains(name)
+                    && !name.StartsWith("Meziantou.FuzzTesting", StringComparison.OrdinalIgnoreCase)
                     && !name.StartsWith("Microsoft.CodeAnalysis", StringComparison.OrdinalIgnoreCase)
                     && !name.StartsWith("System.Composition", StringComparison.OrdinalIgnoreCase))
                 .Order(StringComparer.Ordinal)

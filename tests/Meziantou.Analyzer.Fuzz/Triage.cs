@@ -6,18 +6,16 @@ using Meziantou.Framework;
 namespace Meziantou.Analyzer.Fuzz;
 
 /// <summary>
-/// Find the analyzer or the code fixer responsible for an input that stops libFuzzer: the harness process crashed, or did not complete in time.
+/// Find the analyzer or the code fixer responsible for an input that stops the fuzzed process: the process crashed, or did not complete in time.
 /// </summary>
 internal static class Triage
 {
     public static async Task<int> RunCommandAsync(CommandLineArguments arguments)
     {
-        var kind = arguments.GetRequiredString("kind");
         var input = FullPath.FromPath(arguments.GetRequiredString("input"));
-        var log = arguments.GetString("log") is { } logPath ? FullPath.FromPath(logPath) : (FullPath?)null;
         var timeout = TimeSpan.FromSeconds(arguments.GetInt32("timeout", 60));
 
-        var finding = await RunAsync(kind, input, log, timeout, CancellationToken.None).ConfigureAwait(false);
+        var finding = await RunAsync(input, FuzzEnvironment.SuppressedComponentsFile, timeout, CancellationToken.None).ConfigureAwait(false);
         if (finding is null)
         {
             Console.WriteLine("The input does not reproduce the issue");
@@ -29,24 +27,18 @@ internal static class Triage
     }
 
     /// <summary>Find the component responsible for the input, or <see langword="null"/> when the input does not reproduce the issue.</summary>
-    public static async Task<Finding?> RunAsync(string kind, FullPath input, FullPath? log, TimeSpan timeout, CancellationToken cancellationToken)
+    /// <param name="suppressedComponentsFile">The components not to run, so an input is not blamed on a component that is already known.</param>
+    public static async Task<Finding?> RunAsync(FullPath input, FullPath? suppressedComponentsFile, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        if (kind is "timeout")
-            return await FindComponentThatDoesNotCompleteAsync(input, timeout, cancellationToken).ConfigureAwait(false);
+        var environment = GetReplayEnvironment(suppressedComponentsFile);
+        var result = await ChildProcess.RunHarnessAsync(["repro", input], environment, timeout, cancellationToken).ConfigureAwait(false);
+        if (result.TimedOut)
+            return await FindComponentThatDoesNotCompleteAsync(input, suppressedComponentsFile, timeout, cancellationToken).ConfigureAwait(false);
 
-        var output = log is { } logPath && File.Exists(logPath) ? await File.ReadAllTextAsync(logPath, cancellationToken).ConfigureAwait(false) : "";
-        if (StackTraceParser.GetAnalyzerFrames(output).IsEmpty)
-        {
-            var result = await ChildProcess.RunHarnessAsync(["repro", input], timeout, cancellationToken).ConfigureAwait(false);
-            if (result.TimedOut)
-                return await FindComponentThatDoesNotCompleteAsync(input, timeout, cancellationToken).ConfigureAwait(false);
+        if (!result.IsHarnessCrash)
+            return null;
 
-            if (!result.IsHarnessCrash)
-                return null;
-
-            output = result.Output;
-        }
-
+        var output = result.Output;
         var frames = StackTraceParser.GetAnalyzerFrames(output);
         var component = Components.FindByStackFrames(frames);
         return new Finding
@@ -75,16 +67,18 @@ internal static class Triage
     /// Replay the input with groups of components, keeping the group that does not complete, until one component remains.
     /// The analyzers run without the code fixers first, as the code fixers need the diagnostics of all the analyzers.
     /// </summary>
-    private static async Task<Finding?> FindComponentThatDoesNotCompleteAsync(FullPath input, TimeSpan timeout, CancellationToken cancellationToken)
+    private static async Task<Finding?> FindComponentThatDoesNotCompleteAsync(FullPath input, FullPath? suppressedComponentsFile, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        var analyzersResult = await ChildProcess.RunHarnessAsync(["repro", "--no-fixes", input], timeout, cancellationToken).ConfigureAwait(false);
+        var environment = GetReplayEnvironment(suppressedComponentsFile);
+        var suppressedComponents = FuzzEnvironment.ReadSuppressedComponents(suppressedComponentsFile);
+        var analyzersResult = await ChildProcess.RunHarnessAsync(["repro", "--no-fixes", input], environment, timeout, cancellationToken).ConfigureAwait(false);
         ImmutableArray<object> candidates;
         string[] extraArguments;
         if (analyzersResult.TimedOut)
         {
             // The compiler can hang on invalid code, such as a parameter whose default value uses a method group of its own method.
             // Every group of analyzers then times out, and the first analyzer would be blamed, so the input is compiled without analyzers first.
-            var compilerResult = await ChildProcess.RunHarnessAsync(["repro", "--no-analyzers", input], timeout, cancellationToken).ConfigureAwait(false);
+            var compilerResult = await ChildProcess.RunHarnessAsync(["repro", "--no-analyzers", input], environment, timeout, cancellationToken).ConfigureAwait(false);
             if (compilerResult.TimedOut)
             {
                 return new Finding
@@ -95,16 +89,12 @@ internal static class Triage
                 };
             }
 
-            candidates = [.. Components.Analyzers];
+            candidates = [.. Components.Analyzers.Where(component => !suppressedComponents.Contains(Components.GetName(component)))];
             extraArguments = ["--no-fixes"];
         }
         else
         {
-            var allResult = await ChildProcess.RunHarnessAsync(["repro", input], timeout, cancellationToken).ConfigureAwait(false);
-            if (!allResult.TimedOut)
-                return null;
-
-            candidates = [.. Components.CodeFixProviders];
+            candidates = [.. Components.CodeFixProviders.Where(component => !suppressedComponents.Contains(Components.GetName(component)))];
             extraArguments = [];
         }
 
@@ -113,7 +103,7 @@ internal static class Triage
         {
             var groups = candidates.Chunk((candidates.Length + groupCount - 1) / groupCount).ToList();
             var results = await Task.WhenAll(groups.Select(group =>
-                ChildProcess.RunHarnessAsync(["repro", "--only", string.Join(',', group.Select(Components.GetName)), .. extraArguments, input], timeout, cancellationToken))).ConfigureAwait(false);
+                ChildProcess.RunHarnessAsync(["repro", "--only", string.Join(',', group.Select(Components.GetName)), .. extraArguments, input], environment, timeout, cancellationToken))).ConfigureAwait(false);
 
             var index = Array.FindIndex(results, result => result.TimedOut);
             if (index < 0)
@@ -133,6 +123,17 @@ internal static class Triage
             Component = component is null ? "unknown" : Components.GetName(component),
             DiagnosticIds = component is null ? [] : Components.GetDiagnosticIds(component),
             Message = $"The input is not analyzed within {timeout.TotalSeconds:F0} seconds",
+        };
+    }
+
+    private static Dictionary<string, string?> GetReplayEnvironment(FullPath? suppressedComponentsFile)
+    {
+        return new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            [FuzzEnvironment.SuppressedComponentsFileVariable] = suppressedComponentsFile?.Value,
+
+            // The limit dotnet-fuzz sets for the memory limit of the target (3 GB), so an input that allocates without limit fails in the same way
+            ["DOTNET_GCHeapHardLimit"] = "0xC0000000",
         };
     }
 

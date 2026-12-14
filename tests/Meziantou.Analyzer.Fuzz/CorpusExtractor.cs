@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -9,7 +8,7 @@ using Microsoft.CodeAnalysis.CSharp;
 namespace Meziantou.Analyzer.Fuzz;
 
 /// <summary>
-/// Create the seed corpus from the code snippets of the tests, which are raw string literals, and the libFuzzer dictionary from the C# tokens.
+/// Create the seed corpus from the code snippets of the tests, which are raw string literals, and the dictionary of the fuzzer from the C# tokens.
 /// </summary>
 internal static partial class CorpusExtractor
 {
@@ -36,19 +35,14 @@ internal static partial class CorpusExtractor
     {
         var count = Extract(
             FullPath.FromPath(arguments.GetRequiredString("tests")),
-            FullPath.FromPath(arguments.GetRequiredString("output")),
-            FullPath.FromPath(arguments.GetRequiredString("dictionary")),
-            arguments.GetInt32("shards", 1));
+            FullPath.FromPath(arguments.GetRequiredString("output")));
 
         Console.WriteLine($"{count} snippets extracted");
         return 0;
     }
 
-    /// <summary>
-    /// Write the snippets to <c>&lt;output&gt;/shard-&lt;n&gt;</c>, so each libFuzzer worker starts with a part of the seeds only,
-    /// as running all the seeds before fuzzing takes a long time.
-    /// </summary>
-    public static int Extract(FullPath testsDirectory, FullPath outputDirectory, FullPath dictionaryPath, int shardCount)
+    /// <summary>Write the snippets to the output folder, one file per distinct snippet.</summary>
+    public static int Extract(FullPath testsDirectory, FullPath outputDirectory)
     {
         var snippets = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in Directory.EnumerateFiles(testsDirectory, "*.cs", SearchOption.AllDirectories))
@@ -67,17 +61,12 @@ internal static partial class CorpusExtractor
             }
         }
 
-        var index = 0;
+        Directory.CreateDirectory(outputDirectory);
         foreach (var (hash, snippet) in snippets)
         {
-            var path = outputDirectory / $"shard-{(index % shardCount).ToString(CultureInfo.InvariantCulture)}" / hash;
-            path.CreateParentDirectory();
-            File.WriteAllText(path, snippet, Utf8NoBom);
-            index++;
+            File.WriteAllText(outputDirectory / hash, snippet, Utf8NoBom);
         }
 
-        dictionaryPath.CreateParentDirectory();
-        File.WriteAllLines(dictionaryPath, GetDictionaryEntries().Distinct(StringComparer.Ordinal).Select(FormatDictionaryEntry));
         return snippets.Count;
     }
 
@@ -88,7 +77,8 @@ internal static partial class CorpusExtractor
         return snippet.Replace("|}", "", StringComparison.Ordinal).Replace("[|", "", StringComparison.Ordinal).Replace("|]", "", StringComparison.Ordinal);
     }
 
-    private static IEnumerable<string> GetDictionaryEntries()
+    /// <summary>The tokens the fuzzer inserts into the inputs, see <see cref="AnalyzerFuzzTargets"/>.</summary>
+    public static IEnumerable<string> GetDictionaryEntries()
     {
         foreach (var kind in SyntaxFacts.GetKeywordKinds().Concat(SyntaxFacts.GetContextualKeywordKinds()).Concat(SyntaxFacts.GetPunctuationKinds()))
         {
@@ -106,29 +96,6 @@ internal static partial class CorpusExtractor
         {
             yield return identifier;
         }
-    }
-
-    // https://llvm.org/docs/LibFuzzer.html#dictionaries
-    private static string FormatDictionaryEntry(string value)
-    {
-        var sb = new StringBuilder("\"");
-        foreach (var b in Encoding.UTF8.GetBytes(value))
-        {
-            if (b is (byte)'"' or (byte)'\\')
-            {
-                sb.Append('\\').Append((char)b);
-            }
-            else if (b is >= 0x20 and < 0x7F)
-            {
-                sb.Append((char)b);
-            }
-            else
-            {
-                sb.Append(CultureInfo.InvariantCulture, $"\\x{b:X2}");
-            }
-        }
-
-        return sb.Append('"').ToString();
     }
 
     [GeneratedRegex(@"\{\|[^:|{}]*:", RegexOptions.None, matchTimeoutMilliseconds: 10_000)]
