@@ -6341,4 +6341,20 @@ public sealed class DoNotUseBlockingCallInAsyncContextAnalyzerTests
 
         return test.RunAsync();
     }
+
+    [Fact]
+    public Task Using_InvalidAssignmentInAttribute()
+    {
+        var test = new AnalyzerTest();
+        test.CompilerDiagnostics = CompilerDiagnostics.None;
+
+        // $$ is the syntax of a position in the markup
+        test.TestState.MarkupHandling = MarkupMode.None;
+        test.TestCode = """
+            [A($$ = 0)] object t;
+            using (t) { }
+            """;
+
+        return test.RunAsync();
+    }
 }
