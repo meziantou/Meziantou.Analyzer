@@ -488,4 +488,86 @@ public sealed class MakeClassStaticAnalyzerTests
 
         return test.RunAsync();
     }
+
+    [Fact]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1861")]
+    public Task NestedTypesOnly_Diagnostic()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            public class {|MA0036:Outer|}
+            {
+                public enum Inner
+                {
+                    Value1,
+                }
+
+                public interface IInner { }
+                public delegate void Callback();
+                public struct InnerStruct { }
+            }
+            """;
+        test.FixedCode = """
+            public static class Outer
+            {
+                public enum Inner
+                {
+                    Value1,
+                }
+
+                public interface IInner { }
+                public delegate void Callback();
+                public struct InnerStruct { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task ProtectedNestedType_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class Test
+            {
+                protected enum Inner { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task NestedTypeInheritsContainingType_NoDiagnostic()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class Test
+            {
+                sealed class Inner : Test { }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task NestedTypeWithInstanceMembers_Diagnostic()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class {|MA0036:Test|}
+            {
+                static Inner Create() => new Inner();
+
+                sealed class Inner
+                {
+                    public int Value;
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
 }

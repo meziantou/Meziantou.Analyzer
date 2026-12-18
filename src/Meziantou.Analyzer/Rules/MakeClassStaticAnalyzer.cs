@@ -64,7 +64,7 @@ public sealed class MakeClassStaticAnalyzer : DiagnosticAnalyzer
             !HasBaseClass() &&
             !symbol.IsUnitTestClass() &&
             !symbol.IsTopLevelStatement(cancellationToken) &&
-            symbol.GetMembers().All(member => (member.IsStatic || member.IsImplicitlyDeclared) && !member.IsOperator() && !IsProtected(member));
+            symbol.GetMembers().All(member => (member.IsStatic || member.IsImplicitlyDeclared || member is INamedTypeSymbol) && !member.IsOperator() && !IsProtected(member));
 
         bool HasBaseClass()
         {
