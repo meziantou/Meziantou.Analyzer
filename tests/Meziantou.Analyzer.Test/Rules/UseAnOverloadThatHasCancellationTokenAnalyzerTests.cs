@@ -1,3 +1,4 @@
+using Meziantou.Analyzer.Test.Harness;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
@@ -2656,6 +2657,39 @@ public sealed class UseAnOverloadThatHasCancellationTokenAnalyzerTests
                     }
                 }
             }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData(OtherClassExtensionDeclarations.ClassicObject)]
+    [InlineData(OtherClassExtensionDeclarations.ClassicGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockObject)]
+    [InlineData(OtherClassExtensionDeclarations.BlockGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockStaticMemberOfExtensionClass)]
+    public Task ExtensionMethod_OverloadForAnyReceiverInAnotherClass_ShouldNotReportDiagnostic(string shape)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            class Test
+            {
+                public void A(Sample sample)
+                {
+                    sample.Do();
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            public static class SampleExtensions
+            {
+                public static void Do(this Sample sample) => throw null;
+            }
+
+            {{OtherClassExtensionDeclarations.Declare(shape, "void", "Do", "System.Threading.CancellationToken cancellationToken")}}
             """;
 
         return test.RunAsync();

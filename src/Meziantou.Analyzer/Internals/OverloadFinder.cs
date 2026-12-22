@@ -748,8 +748,15 @@ internal sealed class OverloadFinder(Compilation compilation)
             var semanticModel = compilation.GetSemanticModel(options.SyntaxNode.SyntaxTree);
             var position = options.SyntaxNode.GetLocation().SourceSpan.End;
 
+            // The candidates of an extension method called in reduced form (receiver.Method()) are the methods of its static
+            // class and the members of its receiver. Reducing the extension methods in scope to the static class itself finds
+            // nothing that can replace such a call, and it is expensive as all the extension methods in scope with this name
+            // are bound. When the extension method is called in static form (StaticClass.Method(receiver)), a C# 14 static
+            // extension member of the static class can replace the call, so the lookup is kept.
+            var includeReducedExtensionMethods = !methodSymbol.IsExtensionMethod || !IsCalledInReducedForm(semanticModel, options.SyntaxNode);
+
             var builder = new CandidateBuilder();
-            builder.AddRange(LookupSymbols(semanticModel, options, position, methodSymbol.ContainingType, methodName, includeReducedExtensionMethods: true));
+            builder.AddRange(LookupSymbols(semanticModel, options, position, methodSymbol.ContainingType, methodName, includeReducedExtensionMethods));
             if (reducedReceiverType is not null)
             {
                 builder.AddRange(LookupSymbols(semanticModel, options, position, reducedReceiverType, methodName, includeReducedExtensionMethods: false));
@@ -763,6 +770,11 @@ internal sealed class OverloadFinder(Compilation compilation)
 
             return builder.ToImmutable();
         }
+    }
+
+    private static bool IsCalledInReducedForm(SemanticModel semanticModel, SyntaxNode syntaxNode)
+    {
+        return semanticModel.GetSymbolInfo(syntaxNode).Symbol is IMethodSymbol { MethodKind: MethodKind.ReducedExtension };
     }
 
     /// <summary>Merges the symbols coming from several lookups, which can find the same symbol.</summary>
