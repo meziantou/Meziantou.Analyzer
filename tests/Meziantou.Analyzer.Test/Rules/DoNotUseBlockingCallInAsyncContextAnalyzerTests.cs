@@ -1168,6 +1168,70 @@ public sealed class DoNotUseBlockingCallInAsyncContextAnalyzerTests
     }
 
     [Fact]
+    public Task ExtensionMethodCalledInStaticForm_AsyncEquivalentInExtensionBlockOfStaticClass()
+    {
+        var test = new CodeFixTest();
+        test.TestCode = """
+            using System.Threading.Tasks;
+
+            class Test
+            {
+                public async Task A(Sample sample)
+                {
+                    {|MA0042:SampleExtensions.Do(sample)|};
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            public static class SampleExtensions
+            {
+                public static void Do(this Sample sample) => throw null;
+            }
+
+            static class OtherExtensions
+            {
+                extension(SampleExtensions)
+                {
+                    public static Task DoAsync(Sample sample) => throw null;
+                }
+            }
+            """;
+        test.FixedCode = """
+            using System.Threading.Tasks;
+
+            class Test
+            {
+                public async Task A(Sample sample)
+                {
+                    await SampleExtensions.DoAsync(sample);
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            public static class SampleExtensions
+            {
+                public static void Do(this Sample sample) => throw null;
+            }
+
+            static class OtherExtensions
+            {
+                extension(SampleExtensions)
+                {
+                    public static Task DoAsync(Sample sample) => throw null;
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task ExtensionMethod_ImplicitReceiver()
     {
         var test = new CodeFixTest();
