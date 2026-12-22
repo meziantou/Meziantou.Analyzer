@@ -1085,6 +1085,88 @@ public sealed class DoNotUseBlockingCallInAsyncContextAnalyzerTests
     }
 
     [Fact]
+    public Task ExtensionMethod_AsyncEquivalentInSameClass()
+    {
+        var test = new CodeFixTest();
+        test.TestCode = """
+            using System.Threading.Tasks;
+
+            class Test
+            {
+                public async Task A(Sample sample)
+                {
+                    {|MA0042:sample.Do()|};
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            static class SampleExtensions
+            {
+                public static void Do(this Sample sample) => throw null;
+                public static Task DoAsync(this Sample sample) => throw null;
+            }
+            """;
+        test.FixedCode = """
+            using System.Threading.Tasks;
+
+            class Test
+            {
+                public async Task A(Sample sample)
+                {
+                    await sample.DoAsync();
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            static class SampleExtensions
+            {
+                public static void Do(this Sample sample) => throw null;
+                public static Task DoAsync(this Sample sample) => throw null;
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task StaticMethod_AsyncEquivalentInExtensionBlockOfStaticClass()
+    {
+        var test = new AnalyzerTest();
+        test.TestCode = """
+            using System.Threading.Tasks;
+
+            class Test
+            {
+                public async Task A()
+                {
+                    {|MA0042:Sample.Do()|};
+                }
+            }
+
+            public static class Sample
+            {
+                public static void Do() => throw null;
+            }
+
+            static class SampleExtensions
+            {
+                extension(Sample)
+                {
+                    public static Task DoAsync() => throw null;
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task ExtensionMethod_ImplicitReceiver()
     {
         var test = new CodeFixTest();

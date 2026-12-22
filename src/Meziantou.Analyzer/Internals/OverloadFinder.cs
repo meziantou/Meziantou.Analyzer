@@ -748,8 +748,13 @@ internal sealed class OverloadFinder(Compilation compilation)
             var semanticModel = compilation.GetSemanticModel(options.SyntaxNode.SyntaxTree);
             var position = options.SyntaxNode.GetLocation().SourceSpan.End;
 
+            // The candidates of an extension method are the methods of its static class and the members of its receiver.
+            // Reducing the extension methods in scope to the static class itself finds nothing that can replace the call, and
+            // it is expensive as all the extension methods in scope with this name are bound.
+            var includeReducedExtensionMethods = !methodSymbol.IsExtensionMethod;
+
             var builder = new CandidateBuilder();
-            builder.AddRange(LookupSymbols(semanticModel, options, position, methodSymbol.ContainingType, methodName, includeReducedExtensionMethods: true));
+            builder.AddRange(LookupSymbols(semanticModel, options, position, methodSymbol.ContainingType, methodName, includeReducedExtensionMethods));
             if (reducedReceiverType is not null)
             {
                 builder.AddRange(LookupSymbols(semanticModel, options, position, reducedReceiverType, methodName, includeReducedExtensionMethods: false));
