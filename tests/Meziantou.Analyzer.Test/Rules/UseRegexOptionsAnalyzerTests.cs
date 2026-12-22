@@ -77,6 +77,118 @@ public sealed class UseRegexOptionsAnalyzerTests
         return test.RunAsync();
     }
 
+    [Theory]
+    [InlineData("""Regex.IsMatch("", "(a)", $$)""")]
+    [InlineData("""Regex.IsMatch("", @"(?<n>a)(b)(?=c-d)(?<=e-f)(?<!g-h)\d", $$)""")]
+    [InlineData("""Regex.Replace("", "(a)", "b", $$)""")]
+    [InlineData("""Regex.Match("", "(a)", $$).Success""")]
+    [InlineData("""Regex.Match("", "(a)", $$).Value""")]
+    [InlineData("""Regex.Match("", "(a)", $$).Index""")]
+    [InlineData("""Regex.Match("", "(a)", $$).Length""")]
+    [InlineData("""Regex.Match("", "(a)", $$).ToString()""")]
+    [InlineData("""Regex.Matches("", "(a)", $$).Count""")]
+    [InlineData("""new Regex("(a)", $$).IsMatch("")""")]
+    [InlineData("""new Regex("(a)", $$).Count("")""")]
+    [InlineData("""new Regex("(a)", $$).Replace("", "b")""")]
+    [InlineData("""new Regex("(a)", $$).Match("").Value""")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1864")]
+    public Task GroupsAreNotObservable_CodeFix(string expression)
+    {
+        var test = CreateTest();
+        test.TestCode = CreateCode("{|MA0023:RegexOptions.None|}");
+        test.FixedCode = CreateCode("RegexOptions.None | RegexOptions.ExplicitCapture");
+        return test.RunAsync();
+
+        string CreateCode(string options) => $$"""
+            using System.Text.RegularExpressions;
+            class TestClass
+            {
+                object Test() => {{expression.Replace("$$", options + ", default(System.TimeSpan)", StringComparison.Ordinal)}};
+            }
+            """;
+    }
+
+    [Theory]
+    // The result exposes the groups
+    [InlineData("""Regex.Match("", "(a)", $$).Groups[1].Value""")]
+    [InlineData("""Regex.Match("", "(a)", $$).Result("$1")""")]
+    [InlineData("""Regex.Match("", "(a)", $$)""")]
+    [InlineData("""Regex.Matches("", "(a)", $$)""")]
+    [InlineData("""Regex.Matches("", "(a)", $$)[0]""")]
+    [InlineData("""Regex.Split("", "(a)", $$)""")]
+    [InlineData("""Regex.Replace("", "(a)", "$1", $$)""")]
+    [InlineData("""Regex.Replace("", "(a)", "${1}", $$)""")]
+    [InlineData("""Regex.Replace("", "(a)", "".Trim(), $$)""")]
+    [InlineData("""Regex.Replace("", "(a)", m => m.Groups[1].Value, $$)""")]
+    [InlineData("""new Regex("(a)", $$)""")]
+    [InlineData("""new Regex("(a)", $$).Match("").Groups[1].Value""")]
+    [InlineData("""new Regex("(a)", $$).Split("")""")]
+    [InlineData("""new Regex("(a)", $$).Replace("", "$1")""")]
+    [InlineData("""new Regex("(a)", $$).GetGroupNumbers()""")]
+    // The pattern references a group by its number
+    [InlineData("""Regex.IsMatch("", @"(a)\1", $$)""")]
+    [InlineData("""Regex.IsMatch("", @"(a)(?<n>b)\1", $$)""")]
+    [InlineData("""Regex.IsMatch("", @"(a)\k<1>", $$)""")]
+    [InlineData("""Regex.IsMatch("", @"(a)\<1>", $$)""")]
+    [InlineData("""Regex.IsMatch("", "(a)?(?(1)b|c)", $$)""")]
+    [InlineData("""Regex.IsMatch("", "(a)(?<-1>b)", $$)""")]
+    [InlineData("""Regex.IsMatch("", "(a)(?'n-1'b)", $$)""")]
+    [InlineData("""new Regex(@"(a)\1", $$).IsMatch("")""")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1864")]
+    public Task GroupsMayBeObservable_NoCodeFix(string expression)
+    {
+        var test = CreateTest();
+        var sourceCode = $$"""
+            using System.Text.RegularExpressions;
+            class TestClass
+            {
+                object Test() => {{expression.Replace("$$", "{|MA0023:RegexOptions.None|}, default(System.TimeSpan)", StringComparison.Ordinal)}};
+            }
+            """;
+        test.TestCode = sourceCode;
+        test.FixedCode = sourceCode;
+        return test.RunAsync();
+    }
+
+    [Fact]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1864")]
+    public Task RegexStoredInField_NoCodeFix()
+    {
+        var test = CreateTest();
+        var sourceCode = """
+            using System.Text.RegularExpressions;
+            class TestClass
+            {
+                private static readonly Regex LogRegex = new Regex("([a-z]+)", {|MA0023:RegexOptions.None|}, default);
+
+                string Test(string value) => LogRegex.Match(value).Groups[1].Value;
+            }
+            """;
+        test.TestCode = sourceCode;
+        test.FixedCode = sourceCode;
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("default", "RegexOptions.ExplicitCapture")]
+    [InlineData("true ? RegexOptions.Multiline : RegexOptions.None", "(true ? RegexOptions.Multiline : RegexOptions.None) | RegexOptions.ExplicitCapture")]
+    [InlineData("options: RegexOptions.Multiline", "options: RegexOptions.Multiline | RegexOptions.ExplicitCapture")]
+    public Task IsMatch_OptionsExpression_CodeFix(string options, string fixedOptions)
+    {
+        var test = CreateTest();
+        test.TestCode = CreateCode("{|MA0023:" + options + "|}");
+        test.FixedCode = CreateCode(fixedOptions);
+        return test.RunAsync();
+
+        static string CreateCode(string options) => $$"""
+            using System.Text.RegularExpressions;
+            class TestClass
+            {
+                bool Test() => Regex.IsMatch("", "(a)", {{options}}, default(System.TimeSpan));
+            }
+            """;
+    }
+
     [Fact]
     public Task IsMatch_RegexOptions_NamedArguments()
     {
@@ -184,12 +296,12 @@ public sealed class UseRegexOptionsAnalyzerTests
     }
 
     [Fact]
-    public Task GeneratedRegex_RegexOptions_Invalid_CodeFix()
+    public Task GeneratedRegex_RegexOptions_Invalid_NoCodeFix()
     {
         var test = new GeneratedRegexCodeFixTest();
         test.UseFrameworkSourceGenerators = true;
         test.ReferenceAssemblies = ReferenceAssemblies.Net.Net70;
-        test.TestCode = """
+        var sourceCode = """
             using System.Text.RegularExpressions;
             partial class TestClass
             {
@@ -197,25 +309,19 @@ public sealed class UseRegexOptionsAnalyzerTests
                 private static partial Regex Test();
             }
             """;
-        test.FixedCode = """
-            using System.Text.RegularExpressions;
-            partial class TestClass
-            {
-                [GeneratedRegex("([a-z]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, -1)]
-                private static partial Regex Test();
-            }
-            """;
+        test.TestCode = sourceCode;
+        test.FixedCode = sourceCode;
 
         return test.RunAsync();
     }
 
     [Fact]
-    public Task GeneratedRegex_RegexOptions_NamedArguments_CodeFix()
+    public Task GeneratedRegex_RegexOptions_NamedArguments_NoCodeFix()
     {
         var test = new GeneratedRegexCodeFixTest();
         test.UseFrameworkSourceGenerators = true;
         test.ReferenceAssemblies = ReferenceAssemblies.Net.Net70;
-        test.TestCode = """
+        var sourceCode = """
             using System.Text.RegularExpressions;
             partial class TestClass
             {
@@ -223,14 +329,8 @@ public sealed class UseRegexOptionsAnalyzerTests
                 private static partial Regex Test();
             }
             """;
-        test.FixedCode = """
-            using System.Text.RegularExpressions;
-            partial class TestClass
-            {
-                [GeneratedRegex(options: RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, pattern: "([a-z]+)", matchTimeoutMilliseconds: -1)]
-                private static partial Regex Test();
-            }
-            """;
+        test.TestCode = sourceCode;
+        test.FixedCode = sourceCode;
 
         return test.RunAsync();
     }
@@ -274,12 +374,12 @@ public sealed class UseRegexOptionsAnalyzerTests
     }
 
     [Fact]
-    public Task GeneratedRegexProperty_RegexOptions_Invalid_CodeFix()
+    public Task GeneratedRegexProperty_RegexOptions_Invalid_NoCodeFix()
     {
         var test = new GeneratedRegexCodeFixTest();
         test.UseFrameworkSourceGenerators = true;
         test.ReferenceAssemblies = ReferenceAssemblies.Net.Net90;
-        test.TestCode = """
+        var sourceCode = """
             using System.Text.RegularExpressions;
 
             partial class TestClass
@@ -288,15 +388,8 @@ public sealed class UseRegexOptionsAnalyzerTests
                 private static partial Regex Test { get; }
             }
             """;
-        test.FixedCode = """
-            using System.Text.RegularExpressions;
-
-            partial class TestClass
-            {
-                [GeneratedRegex("([a-z]+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, -1)]
-                private static partial Regex Test { get; }
-            }
-            """;
+        test.TestCode = sourceCode;
+        test.FixedCode = sourceCode;
 
         return test.RunAsync();
     }

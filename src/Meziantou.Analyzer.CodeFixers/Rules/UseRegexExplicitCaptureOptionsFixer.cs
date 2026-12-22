@@ -1,10 +1,23 @@
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis.Simplification;
 
 namespace Meziantou.Analyzer.Rules;
 
+/// <summary>
+/// Adds <see cref="RegexOptions.ExplicitCapture"/> to the options of a regex. The unnamed groups are no longer captured,
+/// which silently breaks the code that reads them (<c>match.Groups[1]</c>, <c>$1</c>, <c>\1</c>, <c>Regex.Split</c>, ...).
+/// So, the fix is only offered when the way the regex is used proves that nothing reads the groups. This is never the case
+/// when the <c>Regex</c> or the <c>Match</c> is stored or returned, including for the members decorated with <c>[GeneratedRegex]</c>.
+/// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp), Shared]
 public sealed class UseRegexExplicitCaptureOptionsFixer : CodeFixProvider
 {
+    // Matches the constructs that can reference an unnamed group. False positives are fine, as they only prevent the fix from being offered:
+    // - backreferences: \1, \k<1>, \k'1', \<1>, \'1'
+    // - conditional groups: (?(1)yes|no)
+    // - balancing groups: (?<-1>), (?<name-1>), (?'name-1')
+    private static readonly Regex GroupReferenceRegex = new(@"\\[1-9k<']|\(\?\(|\(\?[<'](?![=!])[^>'()]*-", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, Regex.InfiniteMatchTimeout);
+
     public override ImmutableArray<string> FixableDiagnosticIds => ImmutableArray.Create(RuleIdentifiers.UseRegexExplicitCaptureOptions);
 
     public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
@@ -12,97 +25,104 @@ public sealed class UseRegexExplicitCaptureOptionsFixer : CodeFixProvider
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-        var nodeToFix = root?.FindNode(context.Span, getInnermostNodeForTie: true);
-        if (nodeToFix is null)
+        var argumentSyntax = root?.FindNode(context.Span, getInnermostNodeForTie: true).FirstAncestorOrSelf<ArgumentSyntax>();
+        if (argumentSyntax is null)
             return;
 
         var semanticModel = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
         if (semanticModel is null)
             return;
 
-        if (!TryGetOptionsExpression(nodeToFix, semanticModel, context.CancellationToken, out var expressionToFix))
+        var regexOptionsType = semanticModel.Compilation.GetTypeByMetadataName("System.Text.RegularExpressions.RegexOptions");
+        if (regexOptionsType is null)
+            return;
+
+        if (semanticModel.GetOperation(argumentSyntax, context.CancellationToken) is not IArgumentOperation argument || argument.Parameter?.Type.IsEqualTo(regexOptionsType) is not true)
+            return;
+
+        if (!AreUnnamedGroupsUnused(argument, context.CancellationToken))
             return;
 
         var title = "Add RegexOptions.ExplicitCapture";
         context.RegisterCodeFix(
             CodeAction.Create(
                 title,
-                ct => AddExplicitCaptureOption(context.Document, expressionToFix, ct),
+                ct => AddExplicitCaptureOption(context.Document, argumentSyntax.Expression, regexOptionsType, ct),
                 equivalenceKey: title),
             context.Diagnostics);
     }
 
-    private static async Task<Document> AddExplicitCaptureOption(Document document, ExpressionSyntax expressionToFix, CancellationToken cancellationToken)
+    private static async Task<Document> AddExplicitCaptureOption(Document document, ExpressionSyntax expressionToFix, INamedTypeSymbol regexOptionsType, CancellationToken cancellationToken)
     {
         var editor = await DocumentEditor.CreateAsync(document, cancellationToken).ConfigureAwait(false);
 
-        var regexOptionsType = editor.SemanticModel.Compilation.GetTypeByMetadataName("System.Text.RegularExpressions.RegexOptions");
-        if (regexOptionsType is null)
-            return document;
-
         var explicitCapture = (ExpressionSyntax)editor.Generator.MemberAccessExpression(
             editor.Generator.TypeExpression(regexOptionsType, addImport: true).WithAdditionalAnnotations(Simplifier.AddImportsAnnotation),
-            "ExplicitCapture");
-        var updatedExpression = SyntaxFactory.BinaryExpression(
-            SyntaxKind.BitwiseOrExpression,
-            expressionToFix,
-            explicitCapture).WithTriviaFrom(expressionToFix);
+            nameof(RegexOptions.ExplicitCapture));
 
-        editor.ReplaceNode(expressionToFix, updatedExpression);
+        var updatedExpression = expressionToFix switch
+        {
+            // The operator '|' cannot be applied to the default literal
+            LiteralExpressionSyntax literal when literal.IsKind(SyntaxKind.DefaultLiteralExpression) => explicitCapture,
+            ConditionalExpressionSyntax conditional => CombineOptions(SyntaxFactory.ParenthesizedExpression(conditional.WithoutTrivia())),
+            _ => CombineOptions(expressionToFix),
+        };
+
+        editor.ReplaceNode(expressionToFix, updatedExpression.WithTriviaFrom(expressionToFix));
         return editor.GetChangedDocument();
+
+        ExpressionSyntax CombineOptions(ExpressionSyntax options) => SyntaxFactory.BinaryExpression(SyntaxKind.BitwiseOrExpression, options, explicitCapture);
     }
 
-    private static bool TryGetOptionsExpression(SyntaxNode node, SemanticModel semanticModel, CancellationToken cancellationToken, out ExpressionSyntax expression)
+    private static bool AreUnnamedGroupsUnused(IArgumentOperation optionsArgument, CancellationToken cancellationToken)
     {
-        if (node.FirstAncestorOrSelf<AttributeSyntax>() is AttributeSyntax attribute && attribute.ArgumentList is not null)
+        return optionsArgument.Parent switch
         {
-            var regexOptionsType = semanticModel.Compilation.GetTypeByMetadataName("System.Text.RegularExpressions.RegexOptions");
-            if (regexOptionsType is not null)
-            {
-                if (semanticModel.GetSymbolInfo(attribute, cancellationToken).Symbol is IMethodSymbol constructor)
-                {
-                    foreach (var argument in attribute.ArgumentList.Arguments)
-                    {
-                        // A property or field initializer is not a constructor parameter
-                        if (argument.NameEquals is not null)
-                            continue;
+            // Regex.IsMatch(input, pattern, options)
+            IInvocationOperation invocation => !PatternMayReferenceGroups(invocation.Arguments, cancellationToken) && IsResultIndependentOfGroups(invocation, cancellationToken),
 
-                        IParameterSymbol? parameter = null;
-                        if (argument.NameColon is not null)
-                        {
-                            parameter = constructor.Parameters.FirstOrDefault(p => p.Name == argument.NameColon.Name.Identifier.ValueText);
-                        }
-                        else
-                        {
-                            var argumentIndex = attribute.ArgumentList.Arguments.IndexOf(argument);
-                            if (argumentIndex >= 0 && argumentIndex < constructor.Parameters.Length)
-                            {
-                                parameter = constructor.Parameters[argumentIndex];
-                            }
-                        }
+            // new Regex(pattern, options).IsMatch(input)
+            IObjectCreationOperation { Parent: IInvocationOperation invocation } creation when invocation.Instance == creation => !PatternMayReferenceGroups(creation.Arguments, cancellationToken) && IsResultIndependentOfGroups(invocation, cancellationToken),
 
-                        if (parameter?.Type.IsEqualTo(regexOptionsType) is true)
-                        {
-                            expression = argument.Expression;
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
+            _ => false,
+        };
+    }
 
-        var argumentSyntax = node.FirstAncestorOrSelf<ArgumentSyntax>();
-        if (argumentSyntax is not null && semanticModel.GetOperation(argumentSyntax, cancellationToken) is IArgumentOperation argumentOp)
+    private static bool PatternMayReferenceGroups(ImmutableArray<IArgumentOperation> arguments, CancellationToken cancellationToken)
+    {
+        return GetConstantString(arguments, "pattern", cancellationToken) is not { } pattern || GroupReferenceRegex.IsMatch(pattern);
+    }
+
+    /// <summary>Indicates whether the code using the result of a <c>Regex</c> method cannot observe the captured groups.</summary>
+    private static bool IsResultIndependentOfGroups(IInvocationOperation invocation, CancellationToken cancellationToken)
+    {
+        return invocation.TargetMethod.Name switch
         {
-            var regexOptionsType = semanticModel.Compilation.GetTypeByMetadataName("System.Text.RegularExpressions.RegexOptions");
-            if (argumentOp.Parameter?.Type.IsEqualTo(regexOptionsType) is true)
-            {
-                expression = argumentSyntax.Expression;
-                return true;
-            }
-        }
+            "IsMatch" or "Count" => true,
 
-        expression = null!;
-        return false;
+            // The replacement can reference the groups using $1, ${1}, or $+, and a MatchEvaluator can read them
+            "Replace" => GetConstantString(invocation.Arguments, "replacement", cancellationToken) is { } replacement && !replacement.Contains('$', StringComparison.Ordinal),
+
+            "Match" => invocation.Parent switch
+            {
+                IPropertyReferenceOperation property => property.Instance == invocation && property.Property.Name is "Success" or "Value" or "ValueSpan" or "Index" or "Length",
+                IInvocationOperation parent => parent.Instance == invocation && parent.TargetMethod.Name is "ToString",
+                _ => false,
+            },
+
+            "Matches" => invocation.Parent is IPropertyReferenceOperation { Property.Name: "Count" } property && property.Instance == invocation,
+
+            // Regex.Split adds the captured groups to the result
+            _ => false,
+        };
+    }
+
+    private static string? GetConstantString(ImmutableArray<IArgumentOperation> arguments, string parameterName, CancellationToken cancellationToken)
+    {
+        var argument = arguments.FirstOrDefault(argument => argument.Parameter?.Name == parameterName);
+        if (argument is not null && argument.Value.TryGetConstantValue(out var value, cancellationToken))
+            return value as string;
+
+        return null;
     }
 }
