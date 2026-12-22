@@ -1,3 +1,4 @@
+using Meziantou.Analyzer.Test.Harness;
 using System.Security.Claims;
 using System.Security.Principal;
 using System.Text;
@@ -1595,4 +1596,37 @@ public sealed class UseStringComparisonAnalyzerTests
 #pragma warning disable CA1307 // The constructor is called without a StringComparison on purpose
     private sealed class CopiedClaimsIdentity(ClaimsIdentity other) : ClaimsIdentity(other);
 #pragma warning restore CA1307
+
+    [Theory]
+    [InlineData(OtherClassExtensionDeclarations.ClassicObject)]
+    [InlineData(OtherClassExtensionDeclarations.ClassicGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockObject)]
+    [InlineData(OtherClassExtensionDeclarations.BlockGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockStaticMemberOfExtensionClass)]
+    public Task ExtensionMethod_OverloadForAnyReceiverInAnotherClass_ShouldNotReportDiagnostic(string shape)
+    {
+        var test = new CodeFixTest();
+        test.TestCode = $$"""
+            class Test
+            {
+                public void A(Sample sample)
+                {
+                    _ = sample.Has("a");
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            public static class SampleExtensions
+            {
+                public static bool Has(this Sample sample, string value) => throw null;
+            }
+
+            {{OtherClassExtensionDeclarations.Declare(shape, "bool", "Has", "string value, System.StringComparison comparison")}}
+            """;
+
+        return test.RunAsync();
+    }
 }

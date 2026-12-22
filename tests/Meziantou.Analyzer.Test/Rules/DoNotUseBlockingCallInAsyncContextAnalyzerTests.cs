@@ -1,3 +1,4 @@
+using Meziantou.Analyzer.Test.Harness;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using AnalyzerTest = Meziantou.Analyzer.Test.Harness.CSharpAnalyzerTest<
@@ -6419,6 +6420,41 @@ public sealed class DoNotUseBlockingCallInAsyncContextAnalyzerTests
                 private Test() : base({|MA0045:Task.FromResult(0).Result|}) { }
             }
             internal class Test2() : Base({|MA0045:Task.FromResult(0).Result|});
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData(OtherClassExtensionDeclarations.ClassicObject)]
+    [InlineData(OtherClassExtensionDeclarations.ClassicGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockObject)]
+    [InlineData(OtherClassExtensionDeclarations.BlockGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockStaticMemberOfExtensionClass)]
+    public Task ExtensionMethod_AsyncEquivalentForAnyReceiverInAnotherClass_ShouldNotReportDiagnostic(string shape)
+    {
+        var test = new CodeFixTest();
+        test.TestCode = $$"""
+            using System.Threading.Tasks;
+
+            class Test
+            {
+                public async Task A(Sample sample)
+                {
+                    sample.Do();
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            public static class SampleExtensions
+            {
+                public static void Do(this Sample sample) => throw null;
+            }
+
+            {{OtherClassExtensionDeclarations.Declare(shape, "System.Threading.Tasks.Task", "DoAsync", "")}}
             """;
 
         return test.RunAsync();

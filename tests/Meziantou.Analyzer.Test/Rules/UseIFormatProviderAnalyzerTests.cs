@@ -1,3 +1,4 @@
+using Meziantou.Analyzer.Test.Harness;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
@@ -1297,6 +1298,39 @@ public sealed class UseIFormatProviderAnalyzerTests
         test.CompilerDiagnostics = CompilerDiagnostics.None;
         test.TestCode = Source;
         test.FixedCode = Source;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData(OtherClassExtensionDeclarations.ClassicObject)]
+    [InlineData(OtherClassExtensionDeclarations.ClassicGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockObject)]
+    [InlineData(OtherClassExtensionDeclarations.BlockGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockStaticMemberOfExtensionClass)]
+    public Task ExtensionMethod_OverloadForAnyReceiverInAnotherClass_ShouldNotReportDiagnostic(string shape)
+    {
+        var test = new CodeFixTest();
+        test.TestCode = $$"""
+            class Test
+            {
+                public void A(Sample sample)
+                {
+                    _ = sample.Format(1.5);
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            public static class SampleExtensions
+            {
+                public static string Format(this Sample sample, double value) => throw null;
+            }
+
+            {{OtherClassExtensionDeclarations.Declare(shape, "string", "Format", "double value, System.IFormatProvider provider")}}
+            """;
 
         return test.RunAsync();
     }

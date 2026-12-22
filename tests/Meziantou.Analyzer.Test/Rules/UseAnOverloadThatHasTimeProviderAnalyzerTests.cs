@@ -1,3 +1,4 @@
+using Meziantou.Analyzer.Test.Harness;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
@@ -830,6 +831,39 @@ public sealed class UseAnOverloadThatHasTimeProviderAnalyzerTests
             }
             """;
         test.ExpectedDiagnostics.Add(new DiagnosticResult("MA0166", DiagnosticSeverity.Info).WithLocation(0).WithMessage("Use an overload with a TimeProvider, available time providers: @class.@default"));
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData(OtherClassExtensionDeclarations.ClassicObject)]
+    [InlineData(OtherClassExtensionDeclarations.ClassicGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockObject)]
+    [InlineData(OtherClassExtensionDeclarations.BlockGeneric)]
+    [InlineData(OtherClassExtensionDeclarations.BlockStaticMemberOfExtensionClass)]
+    public Task ExtensionMethod_OverloadForAnyReceiverInAnotherClass_ShouldNotReportDiagnostic(string shape)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            class Test
+            {
+                public void A(Sample sample)
+                {
+                    _ = sample.Now();
+                }
+            }
+
+            public class Sample
+            {
+            }
+
+            public static class SampleExtensions
+            {
+                public static System.DateTime Now(this Sample sample) => throw null;
+            }
+
+            {{OtherClassExtensionDeclarations.Declare(shape, "System.DateTime", "Now", "System.TimeProvider timeProvider")}}
+            """;
 
         return test.RunAsync();
     }
