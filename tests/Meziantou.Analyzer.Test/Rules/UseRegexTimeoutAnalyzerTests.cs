@@ -30,7 +30,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             {
                 void Test()
                 {
-                    {|MA0009:Regex.IsMatch("test", "[a-z]+")|};
+                    {|MA0009:Regex.IsMatch("test", "[a-z]+$")|};
                 }
             }
             """;
@@ -48,7 +48,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             {
                 void Test()
                 {
-                    Regex.IsMatch("test", "[a-z]+", RegexOptions.ExplicitCapture, System.TimeSpan.FromSeconds(1));
+                    Regex.IsMatch("test", "[a-z]+$", RegexOptions.ExplicitCapture, System.TimeSpan.FromSeconds(1));
                 }
             }
             """;
@@ -66,7 +66,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             {
                 void Test()
                 {
-                    Regex.IsMatch(pattern: "[a-z]+", matchTimeout: System.TimeSpan.FromSeconds(1), input: "test", options: RegexOptions.None);
+                    Regex.IsMatch(pattern: "[a-z]+$", matchTimeout: System.TimeSpan.FromSeconds(1), input: "test", options: RegexOptions.None);
                 }
             }
             """;
@@ -84,7 +84,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             {
                 void Test()
                 {
-                    Regex.IsMatch("test", "[a-z]+", RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking);
+                    Regex.IsMatch("test", "[a-z]+$", RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking);
                 }
             }
             """;
@@ -102,7 +102,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             {
                 void Test()
                 {
-                    {|MA0009:new Regex("[a-z]+")|};
+                    {|MA0009:new Regex("[a-z]+$")|};
                 }
             }
             """;
@@ -120,7 +120,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             {
                 void Test()
                 {
-                    new Regex("[a-z]+", RegexOptions.ExplicitCapture, System.TimeSpan.FromSeconds(1));
+                    new Regex("[a-z]+$", RegexOptions.ExplicitCapture, System.TimeSpan.FromSeconds(1));
                 }
             }
             """;
@@ -138,7 +138,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             {
                 void Test()
                 {
-                    new Regex(pattern: "[a-z]+", matchTimeout: System.TimeSpan.FromSeconds(1), options: RegexOptions.None);
+                    new Regex(pattern: "[a-z]+$", matchTimeout: System.TimeSpan.FromSeconds(1), options: RegexOptions.None);
                 }
             }
             """;
@@ -156,7 +156,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             {
                 void Test()
                 {
-                    new Regex("[a-z]+", RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking);
+                    new Regex("[a-z]+$", RegexOptions.ExplicitCapture | RegexOptions.NonBacktracking);
                 }
             }
             """;
@@ -191,7 +191,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             using System.Text.RegularExpressions;
             partial class TestClass
             {
-                [{|MA0009:GeneratedRegex("pattern", RegexOptions.None)|}]
+                [{|MA0009:GeneratedRegex("[a-z]+$", RegexOptions.None)|}]
                 private static partial Regex Test();
             }
             """;
@@ -209,7 +209,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             using System.Text.RegularExpressions;
             partial class TestClass
             {
-                [GeneratedRegex("pattern", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+                [GeneratedRegex("[a-z]+$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
                 private static partial Regex Test();
             }
             """;
@@ -227,7 +227,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             using System.Text.RegularExpressions;
             partial class TestClass
             {
-                [{|MA0009:GeneratedRegex("pattern", RegexOptions.None, "en-US")|}]
+                [{|MA0009:GeneratedRegex("[a-z]+$", RegexOptions.None, "en-US")|}]
                 private static partial Regex Test();
             }
             """;
@@ -245,7 +245,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             using System.Text.RegularExpressions;
             partial class TestClass
             {
-                [GeneratedRegex("pattern", RegexOptions.None, 1000, "en-US")]
+                [GeneratedRegex("[a-z]+$", RegexOptions.None, 1000, "en-US")]
                 private static partial Regex Test();
             }
             """;
@@ -263,7 +263,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
             using System.Text.RegularExpressions;
             partial class TestClass
             {
-                [GeneratedRegex("pattern", RegexOptions.NonBacktracking)]
+                [GeneratedRegex("[a-z]+$", RegexOptions.NonBacktracking)]
                 private static partial Regex Test();
             }
             """;
@@ -285,7 +285,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
 
             partial class TestClass
             {
-                [{|MA0009:GeneratedRegex("pattern", RegexOptions.None)|}]
+                [{|MA0009:GeneratedRegex("[a-z]+$", RegexOptions.None)|}]
                 private static partial Regex Test { get; }
             }
             """;
@@ -304,7 +304,7 @@ public sealed class UseRegexTimeoutAnalyzerTests
 
             partial class TestClass
             {
-                [GeneratedRegex("pattern", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+                [GeneratedRegex("[a-z]+$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
                 private static partial Regex Test { get; }
             }
             """;
@@ -323,13 +323,99 @@ public sealed class UseRegexTimeoutAnalyzerTests
 
             partial class TestClass
             {
-                [GeneratedRegex("pattern", RegexOptions.NonBacktracking)]
+                [GeneratedRegex("[a-z]+$", RegexOptions.NonBacktracking)]
                 private static partial Regex Test { get; }
             }
             """;
 
         // The generator cannot produce a complete implementation for a NonBacktracking regex
         test.ExpectedDiagnostics.Add(new DiagnosticResult("SYSLIB1044", DiagnosticSeverity.Info).WithSpan(5, 5, 6, 47));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task LinearPattern_ShouldNotReportError()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            using System.Text.RegularExpressions;
+            class TestClass
+            {
+                const string Pattern = "^[a-z]+$";
+
+                void Test()
+                {
+                    Regex.IsMatch("test", Pattern);
+                    Regex.Replace(pattern: @"\s+", input: "test", replacement: " ");
+                    new Regex(Pattern);
+                    new Regex(Pattern, RegexOptions.IgnoreCase);
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task LinearPattern_UnknownPatternOrOptions_ShouldReportError()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            using System.Text.RegularExpressions;
+            class TestClass
+            {
+                void Test(string pattern, RegexOptions options)
+                {
+                    {|MA0009:new Regex(pattern)|};
+                    {|MA0009:new Regex("^[a-z]+$", options)|};
+                    {|MA0009:new Regex("^[a-z]+$", RegexOptions.Multiline)|};
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task GeneratedRegex_LinearPattern_ShouldNotReportError()
+    {
+        var test = CreateTest();
+        test.UseFrameworkSourceGenerators = true;
+        test.ReferenceAssemblies = ReferenceAssemblies.Net.Net70;
+        test.TestCode = """
+            using System.Text.RegularExpressions;
+            partial class TestClass
+            {
+                [GeneratedRegex("^[a-z]+$")]
+                private static partial Regex Test1();
+
+                [GeneratedRegex("^[a-z]+$", RegexOptions.IgnoreCase, "en-US")]
+                private static partial Regex Test2();
+
+                [{|MA0009:GeneratedRegex("[a-z]+$")|}]
+                private static partial Regex Test3();
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task GeneratedRegexProperty_LinearPattern_ShouldNotReportError()
+    {
+        var test = CreateTest();
+        test.UseFrameworkSourceGenerators = true;
+        test.ReferenceAssemblies = ReferenceAssemblies.Net.Net90;
+        test.TestCode = """
+            using System.Text.RegularExpressions;
+
+            partial class TestClass
+            {
+                [GeneratedRegex("^[a-z]+$")]
+                private static partial Regex Test { get; }
+            }
+            """;
 
         return test.RunAsync();
     }

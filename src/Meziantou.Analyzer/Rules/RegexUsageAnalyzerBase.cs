@@ -57,6 +57,7 @@ public abstract class RegexUsageAnalyzerBase : DiagnosticAnalyzer
                     continue;
 
                 var regexOptions = RegexOptions.None;
+                var isLinear = false;
 
                 // RegexOptions.ExplicitCapture
                 // The constructor arguments are in the order of the parameters, except when the constructor cannot be resolved
@@ -65,15 +66,24 @@ public abstract class RegexUsageAnalyzerBase : DiagnosticAnalyzer
                     attribute.ConstructorArguments is [{ Value: var patternValue }, { Value: int optionsValue }, ..])
                 {
                     regexOptions = (RegexOptions)optionsValue;
-                    if (patternValue is string pattern && ShouldAddExplicitCapture(pattern, regexOptions))
+                    if (patternValue is string pattern)
                     {
-                        context.ReportDiagnostic(ExplicitCaptureRule, attribute);
+                        isLinear = LinearTimeRegexDetector.IsLinear(pattern, regexOptions);
+                        if (ShouldAddExplicitCapture(pattern, regexOptions))
+                        {
+                            context.ReportDiagnostic(ExplicitCaptureRule, attribute);
+                        }
                     }
+                }
+                else if (attribute.AttributeConstructor is { Parameters: [{ Type.SpecialType: SpecialType.System_String }] } &&
+                    attribute.ConstructorArguments is [{ Value: string singlePattern }])
+                {
+                    isLinear = LinearTimeRegexDetector.IsLinear(singlePattern, regexOptions);
                 }
 
                 // Timeout: the constructors that accept a timeout have a matchTimeoutMilliseconds parameter.
                 // The number of arguments is not enough, as a constructor accepts the culture name instead of the timeout.
-                if (!HasNonBacktracking(regexOptions) && !HasTimeoutParameter(attribute.AttributeConstructor))
+                if (!isLinear && !HasNonBacktracking(regexOptions) && !HasTimeoutParameter(attribute.AttributeConstructor))
                 {
                     context.ReportDiagnostic(TimeoutRule, attribute);
                 }
@@ -102,8 +112,8 @@ public abstract class RegexUsageAnalyzerBase : DiagnosticAnalyzer
             if (op.Arguments.Length == 0)
                 return;
 
-            var regexOptions = CheckRegexOptionsArgument(context, op.Arguments, _regexOptionsSymbol);
-            if (!HasNonBacktracking(regexOptions) && !CheckTimeout(op.Arguments))
+            var (regexOptions, isLinear) = CheckRegexOptionsArgument(context, op.Arguments, _regexOptionsSymbol);
+            if (!isLinear && !HasNonBacktracking(regexOptions) && !CheckTimeout(op.Arguments))
             {
                 context.ReportDiagnostic(TimeoutRule, op);
             }
@@ -121,8 +131,8 @@ public abstract class RegexUsageAnalyzerBase : DiagnosticAnalyzer
             if (!op.Type.IsEqualTo(_regexSymbol))
                 return;
 
-            var regexOptions = CheckRegexOptionsArgument(context, op.Arguments, _regexOptionsSymbol);
-            if (!HasNonBacktracking(regexOptions) && !CheckTimeout(op.Arguments))
+            var (regexOptions, isLinear) = CheckRegexOptionsArgument(context, op.Arguments, _regexOptionsSymbol);
+            if (!isLinear && !HasNonBacktracking(regexOptions) && !CheckTimeout(op.Arguments))
             {
                 context.ReportDiagnostic(TimeoutRule, op);
             }
@@ -137,7 +147,7 @@ public abstract class RegexUsageAnalyzerBase : DiagnosticAnalyzer
             return args.Any(arg => arg.Parameter is not null && arg.Parameter.Type.IsEqualTo(_timeSpanSymbol));
         }
 
-        private static RegexOptions CheckRegexOptionsArgument(OperationAnalysisContext context, ImmutableArray<IArgumentOperation> arguments, ITypeSymbol? regexOptionsSymbol)
+        private static (RegexOptions Options, bool IsLinear) CheckRegexOptionsArgument(OperationAnalysisContext context, ImmutableArray<IArgumentOperation> arguments, ITypeSymbol? regexOptionsSymbol)
         {
             var pattern = GetPattern();
             var (regexOptions, regexOptionsArgument) = GetRegexOptions();
@@ -149,7 +159,10 @@ public abstract class RegexUsageAnalyzerBase : DiagnosticAnalyzer
                 }
             }
 
-            return regexOptions ?? RegexOptions.None;
+            // The options are unknown when the argument is not a constant
+            var hasKnownOptions = regexOptions is not null || regexOptionsArgument is null;
+            var isLinear = pattern is not null && hasKnownOptions && LinearTimeRegexDetector.IsLinear(pattern, regexOptions ?? RegexOptions.None);
+            return (regexOptions ?? RegexOptions.None, isLinear);
 
             string? GetPattern()
             {
