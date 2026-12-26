@@ -15,6 +15,13 @@ public sealed class FileNameMustMatchTypeNameAnalyzer : DiagnosticAnalyzer
         LongestCommonPrefix,
     }
 
+    private enum TypesToMatch
+    {
+        All,
+        First,
+        Any,
+    }
+
     private static readonly DiagnosticDescriptor Rule = new(
         RuleIdentifiers.FileNameMustMatchTypeName,
         title: "File name must match type name",
@@ -28,6 +35,7 @@ public sealed class FileNameMustMatchTypeNameAnalyzer : DiagnosticAnalyzer
     private static readonly ConfigurationDefinition<string> ExcludedSymbolNamesConfiguration = new("dotnet_diagnostic." + Rule.Id + ".excluded_symbol_names", defaultValue: string.Empty);
     private static readonly ConfigurationDefinition<bool> ExcludeFileLocalTypesConfiguration = new(Rule.Id + ".exclude_file_local_types", defaultValue: true);
     private static readonly ConfigurationDefinition<bool> OnlyValidateFirstTypeConfiguration = new(Rule.Id + ".only_validate_first_type", defaultValue: false);
+    private static readonly ConfigurationDefinition<string> TypesToMatchConfiguration = new(Rule.Id + ".types_to_match", defaultValue: string.Empty);
     private static readonly ConfigurationDefinition<bool> AllowOfTForAllGenericTypesConfiguration = new(Rule.Id + ".allow_oft_for_all_generic_types", defaultValue: false);
     private static readonly ConfigurationDefinition<string> ModeConfiguration = new(Rule.Id + ".mode", defaultValue: string.Empty);
     private static readonly ConfigurationDefinition<bool> AllowTypeNamePrefixConfiguration = new(Rule.Id + ".allow_type_name_prefix", defaultValue: false);
@@ -62,32 +70,11 @@ public sealed class FileNameMustMatchTypeNameAnalyzer : DiagnosticAnalyzer
 
             var typeNameMatchMode = GetTypeNameMatchMode(context, location.SourceTree);
 
-            if (symbol.IsFileLocal && context.Options.GetConfigurationValue(location.SourceTree, ExcludeFileLocalTypesConfiguration))
+            if (IsExcludedType(context, symbol, location.SourceTree))
                 continue;
 
-            var symbolName = symbol.Name;
-
-            // dotnet_diagnostic.MA0048.excluded_symbol_names
-            var excludedSymbolNames = context.Options.GetConfigurationValue(location.SourceTree, ExcludedSymbolNamesConfiguration);
-            if (!string.IsNullOrEmpty(excludedSymbolNames))
-            {
-                var symbolDeclarationId = DocumentationCommentId.CreateDeclarationId(symbol);
-                var excludedSymbolNamesSplit = excludedSymbolNames.Split('|', StringSplitOptions.RemoveEmptyEntries);
-                var matched = false;
-
-                foreach (var excludedSymbolName in excludedSymbolNamesSplit)
-                {
-                    if (IsWildcardMatch(symbolName, excludedSymbolName) || (symbolDeclarationId is not null && IsWildcardMatch(symbolDeclarationId, excludedSymbolName)))
-                        matched = true;
-                }
-
-                // to continue the outer foreach loop
-                if (matched)
-                    continue;
-            }
-
-            // MA0048.only_validate_first_type
-            if (context.Options.GetConfigurationValue(location.SourceTree, OnlyValidateFirstTypeConfiguration))
+            var typesToMatch = GetTypesToMatch(context, location.SourceTree);
+            if (typesToMatch is TypesToMatch.First)
             {
                 var root = location.SourceTree.GetRoot(context.CancellationToken);
                 var symbolNode = root.FindNode(location.SourceSpan);
@@ -109,17 +96,118 @@ public sealed class FileNameMustMatchTypeNameAnalyzer : DiagnosticAnalyzer
                     continue;
             }
 
-            var filePath = location.SourceTree.FilePath;
-            if (IsMatchingFileName(context, symbol, location.SourceTree, GetFileName(filePath.AsSpan()), typeNameMatchMode))
+            if (IsMatchingFileName(context, symbol, location.SourceTree, typeNameMatchMode))
                 continue;
 
-            // MA0048.excluded_file_name_parts
-            var fileNameWithoutExcludedParts = GetFileNameWithoutExcludedParts(context, location.SourceTree, filePath.AsSpan());
-            if (fileNameWithoutExcludedParts is not null && IsMatchingFileName(context, symbol, location.SourceTree, fileNameWithoutExcludedParts.AsSpan(), typeNameMatchMode))
+            if (typesToMatch is TypesToMatch.Any && !IsFirstTypeOfFileWithoutMatchingType(context, location, typeNameMatchMode))
                 continue;
 
-            context.ReportDiagnostic(Rule, location, GetTypeKindDisplayString(symbol), symbolName, GetExpectedFileName(context, symbol, location.SourceTree, typeNameMatchMode));
+            context.ReportDiagnostic(Rule, location, GetTypeKindDisplayString(symbol), symbol.Name, GetExpectedFileName(context, symbol, location.SourceTree, typeNameMatchMode));
         }
+    }
+
+    private static bool IsExcludedType(SymbolAnalysisContext context, INamedTypeSymbol symbol, SyntaxTree sourceTree)
+    {
+        // MA0048.exclude_file_local_types
+        if (symbol.IsFileLocal && context.Options.GetConfigurationValue(sourceTree, ExcludeFileLocalTypesConfiguration))
+            return true;
+
+        // dotnet_diagnostic.MA0048.excluded_symbol_names
+        var excludedSymbolNames = context.Options.GetConfigurationValue(sourceTree, ExcludedSymbolNamesConfiguration);
+        if (string.IsNullOrEmpty(excludedSymbolNames))
+            return false;
+
+        var symbolDeclarationId = DocumentationCommentId.CreateDeclarationId(symbol);
+        foreach (var excludedSymbolName in excludedSymbolNames.Split('|', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (IsWildcardMatch(symbol.Name, excludedSymbolName) || (symbolDeclarationId is not null && IsWildcardMatch(symbolDeclarationId, excludedSymbolName)))
+                return true;
+        }
+
+        return false;
+    }
+
+    // The excluded types are ignored: they are neither the first type of the file, nor a type matching the file name
+    private static bool IsFirstTypeOfFileWithoutMatchingType(SymbolAnalysisContext context, Location typeLocation, TypeNameMatchMode typeNameMatchMode)
+    {
+        var sourceTree = typeLocation.SourceTree!;
+        var root = sourceTree.GetRoot(context.CancellationToken);
+
+        var isFirstType = true;
+        foreach (var node in root.DescendantNodesAndSelf(descendIntoChildren: static node => !IsTypeDeclaration(node)))
+        {
+            if (!TryGetTypeDeclarationName(node, out var typeName))
+                continue;
+
+            var symbol = GetTopLevelTypeSymbol(context.Compilation, node, typeName);
+            if (symbol is null || IsExcludedType(context, symbol, sourceTree))
+                continue;
+
+            if (isFirstType && !node.Span.Contains(typeLocation.SourceSpan))
+                return false;
+
+            isFirstType = false;
+            if (IsMatchingFileName(context, symbol, sourceTree, typeNameMatchMode))
+                return false;
+        }
+
+        return true;
+    }
+
+    // A symbol action does not provide a semantic model, so the symbol is found from its containing namespace
+    private static INamedTypeSymbol? GetTopLevelTypeSymbol(Compilation compilation, SyntaxNode typeDeclaration, string typeName)
+    {
+        var containingNamespace = GetNamespaceSymbol(compilation, typeDeclaration.Parent);
+        if (containingNamespace is null)
+            return null;
+
+        foreach (var type in containingNamespace.GetTypeMembers(typeName))
+        {
+            foreach (var location in type.Locations)
+            {
+                if (location.SourceTree == typeDeclaration.SyntaxTree && typeDeclaration.Span.Contains(location.SourceSpan))
+                    return type;
+            }
+        }
+
+        return null;
+    }
+
+    private static INamespaceSymbol? GetNamespaceSymbol(Compilation compilation, SyntaxNode? node)
+    {
+        var namespaceDeclaration = node?.FirstAncestorOrSelf<BaseNamespaceDeclarationSyntax>();
+        if (namespaceDeclaration is null)
+            return compilation.Assembly.GlobalNamespace;
+
+        return GetNamespaceSymbol(GetNamespaceSymbol(compilation, namespaceDeclaration.Parent), namespaceDeclaration.Name);
+    }
+
+    private static INamespaceSymbol? GetNamespaceSymbol(INamespaceSymbol? parent, NameSyntax name)
+    {
+        if (name is QualifiedNameSyntax qualifiedName)
+            return GetNamespaceSymbol(GetNamespaceSymbol(parent, qualifiedName.Left), qualifiedName.Right);
+
+        if (parent is null || name is not SimpleNameSyntax simpleName)
+            return null;
+
+        foreach (var member in parent.GetNamespaceMembers())
+        {
+            if (member.Name == simpleName.Identifier.ValueText)
+                return member;
+        }
+
+        return null;
+    }
+
+    private static bool IsMatchingFileName(SymbolAnalysisContext context, INamedTypeSymbol symbol, SyntaxTree sourceTree, TypeNameMatchMode typeNameMatchMode)
+    {
+        var filePath = sourceTree.FilePath;
+        if (IsMatchingFileName(context, symbol, sourceTree, GetFileName(filePath.AsSpan()), typeNameMatchMode))
+            return true;
+
+        // MA0048.excluded_file_name_parts
+        var fileNameWithoutExcludedParts = GetFileNameWithoutExcludedParts(context, sourceTree, filePath.AsSpan());
+        return fileNameWithoutExcludedParts is not null && IsMatchingFileName(context, symbol, sourceTree, fileNameWithoutExcludedParts.AsSpan(), typeNameMatchMode);
     }
 
     private static bool IsMatchingFileName(SymbolAnalysisContext context, INamedTypeSymbol symbol, SyntaxTree sourceTree, ReadOnlySpan<char> fileName, TypeNameMatchMode typeNameMatchMode)
@@ -232,6 +320,24 @@ public sealed class FileNameMustMatchTypeNameAnalyzer : DiagnosticAnalyzer
         return context.Options.GetConfigurationValue(sourceTree, UseLongestTypeNamePrefixConfiguration)
             ? TypeNameMatchMode.LongestCommonPrefix
             : TypeNameMatchMode.Prefix;
+    }
+
+    private static TypesToMatch GetTypesToMatch(SymbolAnalysisContext context, SyntaxTree sourceTree)
+    {
+        var typesToMatch = context.Options.GetConfigurationValue(sourceTree, TypesToMatchConfiguration);
+        if (typesToMatch.Equals(nameof(TypesToMatch.All), StringComparison.OrdinalIgnoreCase))
+            return TypesToMatch.All;
+
+        if (typesToMatch.Equals(nameof(TypesToMatch.First), StringComparison.OrdinalIgnoreCase))
+            return TypesToMatch.First;
+
+        if (typesToMatch.Equals(nameof(TypesToMatch.Any), StringComparison.OrdinalIgnoreCase))
+            return TypesToMatch.Any;
+
+        // Backward compatibility
+        return context.Options.GetConfigurationValue(sourceTree, OnlyValidateFirstTypeConfiguration)
+            ? TypesToMatch.First
+            : TypesToMatch.All;
     }
 
     private static string GetExpectedFileName(SymbolAnalysisContext context, INamedTypeSymbol symbol, SyntaxTree sourceTree, TypeNameMatchMode typeNameMatchMode)

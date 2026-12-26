@@ -466,6 +466,345 @@ public sealed class FileNameMustMatchTypeNameAnalyzerTests
         return test.RunAsync();
     }
 
+    [Fact]
+    public Task TypesToMatch_Any_MatchingTypeIsFirst()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Sample {}
+            class Foo {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_MatchingTypeIsLast()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            enum Foo {}
+            delegate void Bar();
+            class Sample {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_MatchingDelegate()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Foo {}
+            delegate void Sample();
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_MatchingTypeInAnotherNamespace()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            namespace A
+            {
+                class Foo {}
+            }
+
+            namespace B
+            {
+                class Sample {}
+            }
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_QualifiedAndNestedNamespaces()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            namespace A.@class
+            {
+                class Foo {}
+
+                namespace B.C
+                {
+                    class Sample {}
+                }
+            }
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_FileScopedNamespace_NoMatchingType()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            namespace A.B;
+
+            class {|MA0048:Foo|} {}
+            class Bar {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_MatchingGenericType()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/SampleOfT.cs", """
+            class Foo {}
+            class Sample<T> {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_NoMatchingType()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class {|MA0048:Foo|} {}
+            class Bar {}
+            class Baz {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_NoMatchingType_PartialType()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            partial class {|MA0048:Foo|} {}
+            partial class Foo {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_MatchingNestedType()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class {|MA0048:Foo|}
+            {
+                class Sample {}
+            }
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_MatchingTypeInAnotherFile()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class {|MA0048:Foo|} {}
+            partial class Bar {}
+            """));
+        test.TestState.Sources.Add(("/0/Bar.cs", """
+            partial class Bar {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_FileLocalTypesAreIgnored()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            file class Foo {}
+            class {|MA0048:Bar|} {}
+            file class Sample {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_FileLocalTypesAreNotIgnored_WithConfiguration()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("MA0048.exclude_file_local_types", "false"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Foo {}
+            file class Sample {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_ExcludedSymbolNamesAreIgnored()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("dotnet_diagnostic.MA0048.excluded_symbol_names", "Foo|Sample"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Foo {}
+            class {|MA0048:Bar|} {}
+            class Sample {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_PrefixMode()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("MA0048.mode", "Prefix"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Foo {}
+            class SampleHandler {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_ExcludedFileNameParts()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("MA0048.excluded_file_name_parts", "."));
+        test.TestState.Sources.Add(("/0/Sample.Tests.cs", """
+            class Foo {}
+            class SampleTests {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_All()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "All");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class {|MA0048:Foo|} {}
+            class Sample {}
+            class {|MA0048:Bar|} {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_First()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "First");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class {|MA0048:Foo|} {}
+            class Sample {}
+            class Bar {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_First_ExcludedFirstType()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "First");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            file class Foo {}
+            class Bar {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_IsCaseInsensitive()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Foo {}
+            class Sample {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_All_OverridesLegacyConfiguration()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "All"), ("MA0048.only_validate_first_type", "true"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Sample {}
+            class {|MA0048:Foo|} {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_OverridesLegacyConfiguration()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("MA0048.only_validate_first_type", "true"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Foo {}
+            class Sample {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_InvalidValue_UsesLegacyConfiguration()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "invalid"), ("MA0048.only_validate_first_type", "true"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Sample {}
+            class Foo {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_InvalidValue_UsesDefaultValue()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "invalid");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            class Sample {}
+            class {|MA0048:Foo|} {}
+            """));
+
+        return test.RunAsync();
+    }
+
     [Theory]
     [InlineData("Sample")]
     [InlineData("T:MyNamespace.Sample")]
