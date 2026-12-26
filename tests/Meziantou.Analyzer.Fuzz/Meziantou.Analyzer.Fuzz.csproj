@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="Meziantou.Framework.FullPath" Version="3.0.22" />
-    <PackageReference Include="Meziantou.FuzzTesting.Abstractions" Version="1.0.9" />
+    <PackageReference Include="Meziantou.FuzzTesting.Abstractions" Version="1.0.16" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
   </ItemGroup>
 
