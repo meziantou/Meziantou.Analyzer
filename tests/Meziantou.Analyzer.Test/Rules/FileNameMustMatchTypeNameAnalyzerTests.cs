@@ -687,6 +687,133 @@ public sealed class FileNameMustMatchTypeNameAnalyzerTests
     }
 
     [Fact]
+    public Task TypesToMatch_Any_LongestCommonPrefixMode()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("MA0048.mode", "LongestCommonPrefix"));
+        test.TestState.Sources.Add(("/0/SampleProject.cs", """
+            enum Foo {}
+            class SampleProjectHandler {}
+            class SampleProjectQuery {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_LongestCommonPrefixMode_SingleMatchingType()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("MA0048.mode", "LongestCommonPrefix"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            enum Foo {}
+            class SampleHandler {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_LongestCommonPrefixMode_NotTheLongestPrefix()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("MA0048.mode", "LongestCommonPrefix"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            enum {|MA0048:Foo|} {}
+            class SampleProjectHandler {}
+            class SampleProjectQuery {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_LongestCommonPrefixMode_NoMatchingType()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("MA0048.mode", "LongestCommonPrefix"));
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            enum {|MA0048:Foo|} {}
+            class Bar {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_TopLevelStatements()
+    {
+        var test = CreateTest();
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Program.cs", """
+            System.Console.WriteLine();
+
+            class Foo {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_TopLevelStatements_PartialProgram()
+    {
+        var test = CreateTest();
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Program.cs", """
+            System.Console.WriteLine();
+
+            class Foo {}
+            partial class Program {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_TopLevelStatements_NotMatchingFileName()
+    {
+        var test = CreateTest();
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Sample.cs", """
+            System.Console.WriteLine();
+
+            class {|MA0048:Foo|} {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_TopLevelStatements_ExcludedProgram()
+    {
+        var test = CreateTest();
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        test.TestState.SetConfiguration(("MA0048.types_to_match", "Any"), ("dotnet_diagnostic.MA0048.excluded_symbol_names", "Program"));
+        test.TestState.Sources.Add(("/0/Program.cs", """
+            System.Console.WriteLine();
+
+            class {|MA0048:Foo|} {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
+    public Task TypesToMatch_Any_ProgramFileWithoutTopLevelStatements()
+    {
+        var test = CreateTest();
+        test.TestState.SetConfiguration("MA0048.types_to_match", "Any");
+        test.TestState.Sources.Add(("/0/Program.cs", """
+            class {|MA0048:Foo|} {}
+            """));
+
+        return test.RunAsync();
+    }
+
+    [Fact]
     public Task TypesToMatch_Any_ExcludedFileNameParts()
     {
         var test = CreateTest();

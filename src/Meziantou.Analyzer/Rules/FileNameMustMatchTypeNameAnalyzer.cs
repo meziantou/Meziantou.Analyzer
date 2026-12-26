@@ -133,6 +133,16 @@ public sealed class FileNameMustMatchTypeNameAnalyzer : DiagnosticAnalyzer
         var sourceTree = typeLocation.SourceTree!;
         var root = sourceTree.GetRoot(context.CancellationToken);
 
+        // The top-level statements declare the entry point type, even when the file does not contain an explicit declaration of it
+        if (root is CompilationUnitSyntax compilationUnit && compilationUnit.Members.Any(SyntaxKind.GlobalStatement))
+        {
+            foreach (var type in context.Compilation.Assembly.GlobalNamespace.GetTypeMembers(WellKnownMemberNames.TopLevelStatementsEntryPointTypeName))
+            {
+                if (type.IsTopLevelStatementsEntryPointType() && !IsExcludedType(context, type, sourceTree) && IsMatchingFileName(context, type, sourceTree, typeNameMatchMode))
+                    return false;
+            }
+        }
+
         var isFirstType = true;
         foreach (var node in root.DescendantNodesAndSelf(descendIntoChildren: static node => !IsTypeDeclaration(node)))
         {
@@ -364,6 +374,19 @@ public sealed class FileNameMustMatchTypeNameAnalyzer : DiagnosticAnalyzer
     private static bool IsLongestTypeNamePrefix(SymbolAnalysisContext context, SyntaxTree sourceTree, ReadOnlySpan<char> fileName)
     {
         var typeNames = GetTopLevelTypeNames(context, sourceTree);
+
+        // The types that do not start with the file name are not required to match, so they must not shorten the common prefix
+        if (typeNames is not null && GetTypesToMatch(context, sourceTree) is TypesToMatch.Any)
+        {
+            for (var i = typeNames.Count - 1; i >= 0; i--)
+            {
+                if (!typeNames[i].AsSpan().StartsWith(fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    typeNames.RemoveAt(i);
+                }
+            }
+        }
+
         var longestCommonPrefixLength = GetLongestCommonPrefixLength(typeNames);
         if (longestCommonPrefixLength < 0)
             return true;
