@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "meziantou.fuzztesting.tool": {
-      "version": "1.0.9",
+      "version": "1.0.16",
       "commands": [
         "dotnet-fuzz"
       ],
