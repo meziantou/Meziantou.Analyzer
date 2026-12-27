@@ -53,7 +53,10 @@ public sealed class UseTimeSpanZeroAnalyzer : DiagnosticAnalyzer
         // Check if the argument is a constant value of 0
         foreach (var argument in operation.Arguments)
         {
-            if (!argument.Value.IsKnownZero(context.CancellationToken))
+            if (!argument.Value.TryGetConstantValue(out var constantValue, context.CancellationToken))
+                return;
+
+            if (!NumericHelpers.IsZero(constantValue))
                 return;
         }
 

@@ -74,7 +74,7 @@ public sealed class UseGuidEmptyAnalyzer : DiagnosticAnalyzer
     {
         foreach (var argument in arguments)
         {
-            if (!argument.Value.IsKnownZero(cancellationToken))
+            if (!argument.Value.TryGetConstantValue(out var value, cancellationToken) || !NumericHelpers.IsZero(value))
                 return false;
         }
 
