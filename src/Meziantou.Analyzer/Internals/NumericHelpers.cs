@@ -2,6 +2,20 @@ namespace Meziantou.Analyzer.Internals;
 
 internal static class NumericHelpers
 {
+    /// <summary>
+    /// Indicates whether the value of the operation is known to be 0, including when it comes from a local. The data flow analysis stops at the
+    /// conversions that create another value, such as the one from <see langword="int"/> to <see langword="double"/>, but these conversions preserve 0.
+    /// </summary>
+    public static bool IsKnownZero(this IOperation operation, CancellationToken cancellationToken)
+    {
+        while (operation is IConversionOperation { IsImplicit: true, Conversion.IsNumeric: true, ConstantValue.HasValue: false } conversion)
+        {
+            operation = conversion.Operand;
+        }
+
+        return operation.TryGetConstantValue(out var value, cancellationToken) && IsZero(value);
+    }
+
     public static bool IsZero(object? value)
     {
         return value switch

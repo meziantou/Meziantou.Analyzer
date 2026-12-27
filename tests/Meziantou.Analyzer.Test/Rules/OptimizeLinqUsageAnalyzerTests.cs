@@ -3058,7 +3058,7 @@ public sealed class OptimizeLinqUsageAnalyzerTests
             using System.Linq;
             class Test
             {
-                long? M({{type}} items) => items?{|MA0020:.{{method}}()|};
+                long? M({{type}} items) => items?.{|MA0020:{{method}}|}();
             }
             """;
         test.FixedCode = $$"""

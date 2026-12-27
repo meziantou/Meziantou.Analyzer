@@ -1554,7 +1554,7 @@ public sealed class UseAnOverloadThatHasCancellationTokenAnalyzerTests
             using System.Threading;
 
             var cancellationToken = CancellationToken.None;
-            {|MA0032:Sample.Repro()|};
+            {|#0:Sample.Repro()|};
 
             class Sample
             {
@@ -1562,6 +1562,7 @@ public sealed class UseAnOverloadThatHasCancellationTokenAnalyzerTests
                 public static void Repro(CancellationToken cancellationToken) => throw null;
             }
             """;
+        test.ExpectedDiagnostics.Add(new DiagnosticResult("MA0040", DiagnosticSeverity.Info).WithLocation(0).WithMessage("Use an overload with a CancellationToken, available tokens: cancellationToken"));
 
         return test.RunAsync();
     }
@@ -2312,6 +2313,41 @@ public sealed class UseAnOverloadThatHasCancellationTokenAnalyzerTests
             }
             """;
         test.ExpectedDiagnostics.Add(new DiagnosticResult("MA0040", DiagnosticSeverity.Info).WithLocation(0).WithMessage("Use an overload with a CancellationToken, available tokens: value"));
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("public CancellationToken Token { set { } }")]
+    [InlineData("public static CancellationToken Token { set { } }")]
+    [InlineData("public CancellationToken Token { private get; set; }")]
+    [InlineData("public Context Current { set { } }")]
+    public Task AvailableTokens_PropertyWithoutAccessibleGetter_IsNotSuggested(string member)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            using System.Threading;
+            class Base
+            {
+                {{member}}
+            }
+
+            class Test : Base
+            {
+                public void A()
+                {
+                    {|MA0032:MethodWithCancellationToken()|};
+                }
+
+                public void MethodWithCancellationToken() => throw null;
+                public void MethodWithCancellationToken(CancellationToken cancellationToken) => throw null;
+            }
+
+            class Context
+            {
+                public CancellationToken Token { get; }
+            }
+            """;
 
         return test.RunAsync();
     }

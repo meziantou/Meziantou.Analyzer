@@ -37,6 +37,24 @@ public sealed class DebuggerDisplayAttributeShouldContainValidExpressionsAnalyze
     }
 
     [Theory]
+    [InlineData("Display")]
+    [InlineData("Display.Length")]
+    public Task PropertyWithoutGetter(string memberName)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            using System.Diagnostics;
+            [{|MA0151:DebuggerDisplay("{{{memberName}}}")|}]
+            public class Dummy
+            {
+                public string Display { set { } }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
     [InlineData("Invalid")]
     [InlineData("Invalid,np")]
     [InlineData("Invalid()")]

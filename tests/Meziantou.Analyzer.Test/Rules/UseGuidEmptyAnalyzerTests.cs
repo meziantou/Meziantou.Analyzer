@@ -127,4 +127,32 @@ public sealed class UseGuidEmptyAnalyzerTests
 
         return test.RunAsync();
     }
+
+    [Fact]
+    public Task ShouldReportError_FlowedFromLocalWithNumericConversion()
+    {
+        var test = CreateTest();
+        test.TestCode = """
+            class TestClass
+            {
+                void Test()
+                {
+                    byte value = 0;
+                    _ = {|MA0067:new System.Guid(value, value, value, value, value, value, value, value, value, value, value)|};
+                }
+            }
+            """;
+        test.FixedCode = """
+            class TestClass
+            {
+                void Test()
+                {
+                    byte value = 0;
+                    _ = System.Guid.Empty;
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
 }

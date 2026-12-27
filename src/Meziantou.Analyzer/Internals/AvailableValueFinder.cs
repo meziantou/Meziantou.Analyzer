@@ -19,6 +19,10 @@ internal sealed class AvailableValueFinder(Func<ITypeSymbol, bool> isSearchedTyp
         var paths = new List<string>();
         foreach (var symbol in operation.LookupAvailableValues(IsCandidate, cancellationToken))
         {
+            // The lookup checks the accessibility of the property, not the one of its getter
+            if (symbol is IPropertySymbol && !IsSymbolAccessibleFromOperation(symbol, operation))
+                continue;
+
             var symbolType = symbol.GetSymbolType();
             if (symbolType is null)
                 continue;
@@ -73,10 +77,13 @@ internal sealed class AvailableValueFinder(Func<ITypeSymbol, bool> isSearchedTyp
 
         static bool IsSymbolAccessibleFromOperation(ISymbol symbol, IOperation operation)
         {
-            // The value of a property is read, so its getter must be accessible
-            if (symbol is IPropertySymbol { GetMethod: { } getMethod })
+            // The value of a property is read, so it must have an accessible getter
+            if (symbol is IPropertySymbol property)
             {
-                symbol = getMethod;
+                if (property.GetMethod is null)
+                    return false;
+
+                symbol = property.GetMethod;
             }
 
             return operation.SemanticModel!.IsAccessible(operation.Syntax.Span.Start, symbol);
