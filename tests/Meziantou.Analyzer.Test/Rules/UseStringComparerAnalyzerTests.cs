@@ -2002,7 +2002,7 @@ public sealed class UseStringComparerAnalyzerTests
             {
                 void Test()
                 {
-                    AreEqual{|MA0002:("a", "b", "message")|};
+                    {|MA0002:AreEqual("a", "b", "message")|};
                 }
 
                 static void AreEqual(string expected, string actual, string message) { }

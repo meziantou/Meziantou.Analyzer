@@ -133,4 +133,24 @@ public sealed class UseTimeSpanZeroAnalyzerTests
 
         return test.RunAsync();
     }
+
+    [Theory]
+    [InlineData("int value = 1;")]
+    [InlineData("int value = 0; value++;")]
+    public Task ShouldNotReportDiagnostic_FlowedFromNonZeroLocal(string statements)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            class TestClass
+            {
+                void Test()
+                {
+                    {{statements}}
+                    _ = System.TimeSpan.FromSeconds(value);
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
 }

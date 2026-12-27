@@ -254,6 +254,10 @@ public sealed class DebuggerDisplayAttributeShouldContainValidExpressionsAnalyze
                     if (member is INamespaceOrTypeSymbol)
                         return member;
 
+                    // The debugger reads the value of the property
+                    if (member is IPropertySymbol { GetMethod: null })
+                        return null;
+
                     return member.GetSymbolType();
                 }
 
