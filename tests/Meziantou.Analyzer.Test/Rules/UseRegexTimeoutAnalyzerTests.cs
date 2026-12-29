@@ -38,6 +38,40 @@ public sealed class UseRegexTimeoutAnalyzerTests
         return test.RunAsync();
     }
 
+    [Theory]
+    [InlineData("""{|MA0009:Regex.Count("test", "[a-z]+$")|}""")]
+    [InlineData("""{|MA0009:Regex.Count("test", "[a-z]+$", RegexOptions.None)|}""")]
+    [InlineData("""Regex.Count("test", "[a-z]+$", RegexOptions.None, System.TimeSpan.FromSeconds(1))""")]
+    [InlineData("""Regex.Count("test", "[a-z]+$", RegexOptions.NonBacktracking)""")]
+    [InlineData("""Regex.Count("test", "^[a-z]+$")""")]
+    [InlineData("""{|MA0009:Regex.EnumerateMatches("test", "[a-z]+$")|}""")]
+    [InlineData("""{|MA0009:Regex.EnumerateMatches("test", "[a-z]+$", RegexOptions.None)|}""")]
+    [InlineData("""Regex.EnumerateMatches("test", "[a-z]+$", RegexOptions.None, System.TimeSpan.FromSeconds(1))""")]
+    [InlineData("""Regex.EnumerateMatches("test", "[a-z]+$", RegexOptions.NonBacktracking)""")]
+    [InlineData("""Regex.EnumerateMatches("test", "^[a-z]+$")""")]
+    [InlineData("""{|MA0009:Regex.EnumerateSplits("test", "[a-z]+$")|}""")]
+    [InlineData("""{|MA0009:Regex.EnumerateSplits("test", "[a-z]+$", RegexOptions.None)|}""")]
+    [InlineData("""Regex.EnumerateSplits("test", "[a-z]+$", RegexOptions.None, System.TimeSpan.FromSeconds(1))""")]
+    [InlineData("""Regex.EnumerateSplits("test", "[a-z]+$", RegexOptions.NonBacktracking)""")]
+    [InlineData("""Regex.EnumerateSplits("test", "^[a-z]+$")""")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1878")]
+    public Task Count_EnumerateMatches_EnumerateSplits(string expression)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            using System.Text.RegularExpressions;
+            class TestClass
+            {
+                void Test()
+                {
+                    {{expression}};
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
     [Fact]
     public Task IsMatch_WithTimeout_ShouldNotReportError()
     {

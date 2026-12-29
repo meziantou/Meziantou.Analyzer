@@ -86,10 +86,11 @@ public sealed partial class UseRegexSourceGeneratorAnalyzer : DiagnosticAnalyzer
             if (!method.IsStatic || !method.ContainingType.IsEqualTo(_regexSymbol))
                 return;
 
-            // IsMatch/Match/Matches/Split(string input, string pattern[, RegexOptions options[, TimeSpan matchTimeout]])
+            // Count/IsMatch/Match/Matches/Split(string input, string pattern[, RegexOptions options[, TimeSpan matchTimeout]])
+            // EnumerateMatches/EnumerateSplits(ReadOnlySpan<char> input, string pattern[, RegexOptions options[, TimeSpan matchTimeout]])
             // Replace(string input, string pattern, string replacement[, RegexOptions options[, TimeSpan matchTimeout]])
             // Replace(string input, string pattern, MatchEvaluator evaluator[, RegexOptions options[, TimeSpan matchTimeout]])
-            if (method.Name is not ("IsMatch" or "Match" or "Matches" or "Split" or "Replace"))
+            if (method.Name is not ("Count" or "EnumerateMatches" or "EnumerateSplits" or "IsMatch" or "Match" or "Matches" or "Split" or "Replace"))
                 return;
 
             var properties = TryCreateProperties(op.Arguments);

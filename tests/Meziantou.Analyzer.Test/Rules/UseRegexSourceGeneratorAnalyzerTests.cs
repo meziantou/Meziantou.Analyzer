@@ -811,6 +811,183 @@ public class UseRegexSourceGeneratorAnalyzerTests
         return test.RunAsync();
     }
 
+    [Theory]
+    [InlineData("Count", "", "")]
+    [InlineData("Count", ", RegexOptions.ExplicitCapture", ", RegexOptions.ExplicitCapture")]
+    [InlineData("Count", ", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)", ", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000")]
+    [InlineData("EnumerateMatches", "", "")]
+    [InlineData("EnumerateMatches", ", RegexOptions.ExplicitCapture", ", RegexOptions.ExplicitCapture")]
+    [InlineData("EnumerateMatches", ", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)", ", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1878")]
+    public Task Count_EnumerateMatches(string methodName, string options, string attributeOptions)
+    {
+        var test = CreatePartialMethodTest();
+        test.TestCode = $$"""
+            using System;
+            using System.Text.RegularExpressions;
+
+            class Test
+            {
+                void A(string value)
+                {
+                    _ = {|MA0110:Regex.{{methodName}}(value, "testpattern"{{options}})|};
+                }
+            }
+            """;
+        test.FixedCode = $$"""
+            using System;
+            using System.Text.RegularExpressions;
+
+            partial class Test
+            {
+                void A(string value)
+                {
+                    _ = MyRegex().{{methodName}}(value);
+                }
+
+                [GeneratedRegex("testpattern"{{attributeOptions}})]
+                private static partial Regex MyRegex();
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("Count", "", "")]
+    [InlineData("Count", ", RegexOptions.ExplicitCapture", ", RegexOptions.ExplicitCapture")]
+    [InlineData("Count", ", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)", ", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000")]
+    [InlineData("EnumerateMatches", "", "")]
+    [InlineData("EnumerateMatches", ", RegexOptions.ExplicitCapture", ", RegexOptions.ExplicitCapture")]
+    [InlineData("EnumerateMatches", ", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)", ", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000")]
+    [InlineData("EnumerateSplits", "", "")]
+    [InlineData("EnumerateSplits", ", RegexOptions.ExplicitCapture", ", RegexOptions.ExplicitCapture")]
+    [InlineData("EnumerateSplits", ", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)", ", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1878")]
+    public Task Count_EnumerateMatches_EnumerateSplits_PartialProperty(string methodName, string options, string attributeOptions)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            using System;
+            using System.Text.RegularExpressions;
+
+            class Test
+            {
+                void A(string value)
+                {
+                    _ = {|MA0110:Regex.{{methodName}}(value, "testpattern"{{options}})|};
+                }
+            }
+            """;
+        test.FixedCode = $$"""
+            using System;
+            using System.Text.RegularExpressions;
+
+            partial class Test
+            {
+                void A(string value)
+                {
+                    _ = MyRegex.{{methodName}}(value);
+                }
+
+                [GeneratedRegex("testpattern"{{attributeOptions}})]
+                private static partial Regex MyRegex { get; }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("Count")]
+    [InlineData("EnumerateMatches")]
+    [InlineData("EnumerateSplits")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1878")]
+    public Task Count_EnumerateMatches_EnumerateSplits_NamedArgumentsInReverseOrder_PartialProperty(string methodName)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            using System;
+            using System.Text.RegularExpressions;
+
+            class Test
+            {
+                void A(string value)
+                {
+                    _ = {|MA0110:Regex.{{methodName}}(pattern: "testpattern", input: value)|};
+                }
+            }
+            """;
+        test.FixedCode = $$"""
+            using System;
+            using System.Text.RegularExpressions;
+
+            partial class Test
+            {
+                void A(string value)
+                {
+                    _ = MyRegex.{{methodName}}(input: value);
+                }
+
+                [GeneratedRegex("testpattern")]
+                private static partial Regex MyRegex { get; }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("EnumerateMatches")]
+    [InlineData("EnumerateSplits")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1878")]
+    public Task TopLevelStatement_ForEach_PartialProperty(string methodName)
+    {
+        var test = CreateTest();
+        test.TestState.OutputKind = OutputKind.ConsoleApplication;
+        test.TestCode = $$"""
+            using System.Text.RegularExpressions;
+
+            foreach (var item in {|MA0110:Regex.{{methodName}}("test", "testpattern")|}) { }
+            """;
+        test.FixedCode = $$"""
+            using System.Text.RegularExpressions;
+
+            foreach (var item in MyRegex.{{methodName}}("test")) { }
+
+            partial class Program
+            {
+                [GeneratedRegex("testpattern")]
+                private static partial Regex MyRegex { get; }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
+    [Theory]
+    [InlineData("Count")]
+    [InlineData("EnumerateMatches")]
+    [InlineData("EnumerateSplits")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1878")]
+    public Task Count_EnumerateMatches_EnumerateSplits_NonConstantPattern_NoDiagnostic(string methodName)
+    {
+        var test = CreateTest();
+        test.TestCode = $$"""
+            using System.Text.RegularExpressions;
+
+            class Test
+            {
+                void A(string pattern)
+                {
+                    _ = Regex.{{methodName}}("test", pattern);
+                }
+            }
+            """;
+
+        return test.RunAsync();
+    }
+
     [Fact]
     public Task NestedTypeShouldAddPartialToAllAncestorTypes_PartialProperty()
     {

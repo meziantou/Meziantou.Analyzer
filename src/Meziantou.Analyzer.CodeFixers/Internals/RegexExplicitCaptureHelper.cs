@@ -148,7 +148,8 @@ internal static class RegexExplicitCaptureHelper
     {
         return invocation.TargetMethod.Name switch
         {
-            "IsMatch" or "Count" => true,
+            // EnumerateMatches only exposes the index and the length of the matches, and unlike Split, EnumerateSplits ignores the captured groups
+            "IsMatch" or "Count" or "EnumerateMatches" or "EnumerateSplits" => true,
 
             // The replacement can reference the groups using $1, ${1}, or $+, and a MatchEvaluator can read them
             "Replace" => GetConstantString(invocation.Arguments, "replacement", cancellationToken) is { } replacement && !replacement.Contains('$', StringComparison.Ordinal),
