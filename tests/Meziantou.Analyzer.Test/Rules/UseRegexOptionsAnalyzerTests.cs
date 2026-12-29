@@ -97,7 +97,13 @@ public sealed class UseRegexOptionsAnalyzerTests
     [InlineData("""new Regex("(a)", $$).Count("")""")]
     [InlineData("""new Regex("(a)", $$).Replace("", "b")""")]
     [InlineData("""new Regex("(a)", $$).Match("").Value""")]
+    [InlineData("""Regex.Count("", "(a)", $$)""")]
+    [InlineData("""Regex.EnumerateMatches("", "(a)", $$).MoveNext()""")]
+    [InlineData("""Regex.EnumerateSplits("", "(a)", $$).MoveNext()""")]
+    [InlineData("""new Regex("(a)", $$).EnumerateMatches("").MoveNext()""")]
+    [InlineData("""new Regex("(a)", $$).EnumerateSplits("").MoveNext()""")]
     [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1864")]
+    [Trait("Issue", "https://github.com/meziantou/Meziantou.Analyzer/issues/1878")]
     public async Task GroupsAreNotObservable_CodeFix(string expression)
     {
         var sourceCode = CreateCode("{|MA0023:RegexOptions.None|}");

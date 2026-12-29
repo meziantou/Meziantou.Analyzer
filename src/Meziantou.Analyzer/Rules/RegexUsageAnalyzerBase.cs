@@ -4,7 +4,7 @@ namespace Meziantou.Analyzer.Rules;
 
 public abstract class RegexUsageAnalyzerBase : DiagnosticAnalyzer
 {
-    private static readonly string[] MethodNames = ["IsMatch", "Match", "Matches", "Replace", "Split"];
+    private static readonly string[] MethodNames = ["Count", "EnumerateMatches", "EnumerateSplits", "IsMatch", "Match", "Matches", "Replace", "Split"];
 
     // Detecting the unnamed groups of a pattern requires building two Regex, which is expensive, and the same
     // patterns are used over and over in a compilation. The cache is bounded, so the patterns of the projects
